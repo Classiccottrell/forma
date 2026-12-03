@@ -71,7 +71,7 @@ surface, while Brushed Metal and Mineral Matte provide normal/roughness detail o
 Pack UV scale defaults to 2; runtime shape creation supplies stable spherical UVs only
 when a geometry has none.
 
-The app keeps its restrained dusk-sky image as the visible viewport backdrop.
+The app's viewport sits on a flat dark colour under a soft gradient. (It used to load a 1.8 MB sky image there; a render with and without it differed in about 100 of 308,000 pixels, so it was removed.)
 Studio and Softbox use the staged `environments/studio-small-01.hdr` only for
 true PMREM image-based lighting (IBL) reflections on metal and glass. The HDR is
 a 1K CC0 asset sourced from [Poly Haven Studio Small 01](https://polyhaven.com/a/studio_small_01).

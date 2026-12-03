@@ -11,10 +11,6 @@ if (window.location.pathname === `${EDITOR_PATH}/`) {
   history.replaceState(null, '', EDITOR_PATH + window.location.search + window.location.hash);
 }
 
-document.documentElement.style.setProperty(
-  '--forma-sky-url',
-  `url(${new URL('backgrounds/dusk-sky.png', document.baseURI).href})`,
-);
 for (const [name, path] of [
   ['linen', 'textures/linen-blue/color.jpg'],
   ['brushed-metal', 'textures/brushed-metal/color.jpg'],
