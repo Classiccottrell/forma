@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Composition, FormaScene, ParamValue } from 'forma';
 import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry } from 'forma';
-import { useFormaRuntime, defaultComposition } from './hooks/useFormaRuntime';
+import { useFormaRuntime, defaultComposition, ensureContentRegistered } from './hooks/useFormaRuntime';
 import { DEFAULT_PRESENTATION, Viewport, type PresentationState } from './components/Viewport';
 import { ControlPanel, orderByStage } from './components/ControlPanel';
 import { SurpriseMeButton } from './components/SurpriseMeButton';
@@ -15,6 +15,8 @@ const EDITOR_RUNTIME_OPTIONS = { framing: {} };
 /** A scene link (#scene=…) opens that exact scene. Read once at load, outside React (a
  * StrictMode double render would otherwise see the hash already cleared), then cleared so
  * a reload or a later copy of the URL doesn't carry a stale scene. */
+// Content registers lazily; a link names registry ids, so register before decoding it.
+if (typeof window !== 'undefined') ensureContentRegistered();
 const SHARED_SCENE = typeof window !== 'undefined' ? readSceneLink(window.location.hash) : null;
 if (SHARED_SCENE) history.replaceState(null, '', window.location.pathname + window.location.search);
 
