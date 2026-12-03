@@ -11,6 +11,7 @@ import { MatterLayer, type FlowSampler } from './MatterLayer.js';
 import { createReflectionMap } from '../scene/reflections.js';
 import { ContactShadow, SHADOW_CASTER_LAYER, type ContactShadowSettings } from '../scene/ContactShadow.js';
 import { AtmosphereLayer, environmentTint } from '../scene/AtmosphereLayer.js';
+import { approach, introScale, tiltTarget } from './presence.js';
 
 interface Slot<H> {
   registry: ResourceRegistry;
@@ -53,6 +54,9 @@ export interface FormaRuntimeOptions {
   textureLoader?: TexturePackLoader;
   /** Explicit host-controlled base URL for optional HDR environments. */
   environmentBaseUrl?: string;
+  /** Gives the object presence: it eases in on load and tilts slightly toward the pointer.
+   * Off by default (embeds, tests and exports stay still); skipped under reduced motion. */
+  presence?: boolean;
   environmentLoader?: Pick<HDRLoader, 'load'>;
 }
 
@@ -88,6 +92,12 @@ export class FormaRuntime {
 
   private _current: Composition | null = null;
   private disposed = false;
+  private readonly presenceOn: boolean;
+  private introElapsed = 0;
+  private tilt = { x: 0, y: 0 };
+  private tiltPointer: { x: number; y: number } | null = null;
+  private frameScaleValue = 1;
+  private readonly frameOffset = new THREE.Vector3();
   /** V2 matter: inactive (draws nothing) unless the composition has `matter` settings. */
   private readonly matter: MatterLayer;
   private readonly shadow: ContactShadow;
@@ -104,6 +114,7 @@ export class FormaRuntime {
     this.textureBaseUrl = opts.textureBaseUrl;
     this.textureLoader = opts.textureLoader ?? { loadTexturePack } as TexturePackLoader;
     this.environmentBaseUrl = opts.environmentBaseUrl;
+    this.presenceOn = !!opts.presence && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.environmentLoader = opts.environmentLoader ?? new HDRLoader();
     this.mesh = new THREE.Mesh();
     // THREE.Mesh's no-arg ctor defaults to a fresh BufferGeometry + MeshBasicMaterial.
@@ -118,6 +129,25 @@ export class FormaRuntime {
     this.mesh.layers.enable(SHADOW_CASTER_LAYER);
     this.shadow = new ContactShadow(this.scene);
     this.atmosphere = new AtmosphereLayer(this.scene);
+    if (this.presenceOn) this.scene.userData.formaAtRest = <T>(fn: () => T): T => this.atRest(fn);
+  }
+
+  /** Runs `fn` with the object at its resting size and orientation (no intro scale, no hover
+   * tilt), then puts the presence motion back. Exports use it so they never capture mid-motion. */
+  private atRest<T>(fn: () => T): T {
+    const scale = this.mesh.scale.clone();
+    const position = this.mesh.position.clone();
+    const rotation = this.mesh.rotation.clone();
+    this.mesh.scale.setScalar(this.frameScaleValue);
+    this.mesh.position.copy(this.frameOffset);
+    this.mesh.rotation.set(0, 0, 0);
+    try {
+      return fn();
+    } finally {
+      this.mesh.scale.copy(scale);
+      this.mesh.position.copy(position);
+      this.mesh.rotation.copy(rotation);
+    }
   }
 
   /** Per-frame work before each render: matter (motion, Form easing, cursor trail) and
@@ -125,11 +155,27 @@ export class FormaRuntime {
   update(dt: number, elapsed: number): void {
     if (this.disposed) return;
     this.matter.update(dt, elapsed);
+    this.updatePresence(dt);
     for (const effect of this.effectsSlot.handle ?? []) effect.updateFrame?.(dt, elapsed);
     this.mesh.visible = !this.matter.active || this.matter.meshVisible;
     this.shadow.setFade(this.matter.surfaceAmount);
     this.shadow.render(this.renderer, this.scene);
     this.atmosphere.update(elapsed, this.renderer, this.camera, this.matter.gasAmount);
+  }
+
+  /** The intro ease-in and hover tilt. Scales about the origin (the framed object's centre),
+   * so the object grows in place; a no-op unless `presence` is on. */
+  private updatePresence(dt: number): void {
+    if (!this.presenceOn) return;
+    this.introElapsed += dt;
+    const k = introScale(this.introElapsed, true);
+    this.mesh.scale.setScalar(this.frameScaleValue * k);
+    this.mesh.position.copy(this.frameOffset).multiplyScalar(k);
+    const target = tiltTarget(this.tiltPointer);
+    this.tilt.x = approach(this.tilt.x, target.x, dt, 6);
+    this.tilt.y = approach(this.tilt.y, target.y, dt, 6);
+    this.mesh.rotation.x = this.tilt.x;
+    this.mesh.rotation.y = this.tilt.y;
   }
 
   /** @deprecated Use `update`, which also renders the contact shadow. */
@@ -175,6 +221,7 @@ export class FormaRuntime {
 
   /** Pointer in normalized device coordinates for the matter cursor, or null when it leaves. */
   setMatterPointer(ndc: { x: number; y: number } | null): void {
+    this.tiltPointer = ndc;
     this.matter.setPointer(ndc);
   }
 
@@ -285,7 +332,9 @@ export class FormaRuntime {
     const sphere = this.mesh.geometry.boundingSphere;
     if (!sphere || sphere.radius <= 0) return;
     const scale = 1.2 / sphere.radius;
-    this.mesh.position.copy(sphere.center).multiplyScalar(-scale);
+    this.frameScaleValue = scale;
+    this.frameOffset.copy(sphere.center).multiplyScalar(-scale);
+    this.mesh.position.copy(this.frameOffset);
     this.mesh.scale.setScalar(scale);
     this.shadow?.placeUnder(this.mesh);
   }
