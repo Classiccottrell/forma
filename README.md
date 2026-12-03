@@ -79,6 +79,11 @@ The CSS backdrop and `scene.environment` are separate, so transparent PNG export
 stay transparent; hosts must pass `FormaRuntimeOptions.environmentBaseUrl` to enable
 HDR loading, while omitted URLs retain the synchronous light fallback.
 
+Courtyard, Canal dusk and Loft hall reflect real photographed HDRIs (1K, CC0, Greg Zaal, Poly Haven:
+[Royal Esplanade](https://polyhaven.com/a/royal_esplanade), [Venice Sunset](https://polyhaven.com/a/venice_sunset),
+[Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall)). Each file (1.4-1.7 MB) is fetched only
+when its environment is chosen; the homepage and the default editor never request them.
+
 ### Editor UX (M3)
 
 - **Search** (`ControlPanel`'s search box) filters shape/material/texture/environment/effect picker grids live; a section with a match auto-expands while searching, without disturbing the user's manual collapse/expand state.
