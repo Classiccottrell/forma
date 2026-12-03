@@ -72,22 +72,39 @@ const glass = defineMaterial({
   },
   defaultParameters: { color: '#ffffff', transmission: 0.9 },
   create(params, ctx) {
+    // Alpha, not three's transmission: transmission refracts what is behind the object, and the
+    // canvas is transparent (the backdrop is CSS), so it samples nothing and fogs to white.
+    // Alpha lets the real backdrop show through, with sharp reflections on top.
     const material = new THREE.MeshPhysicalMaterial({
-      color: params.color,
-      transmission: params.transmission,
-      roughness: 0.05,
-      thickness: 0.5,
+      color: glassBody(params.color),
+      transparent: true,
+      opacity: glassOpacity(params.transmission),
+      roughness: 0.02,
+      ior: 1.5,
+      clearcoat: 1,
+      clearcoatRoughness: 0,
+      envMapIntensity: 2,
     });
     ctx.registry.track(material);
     return material;
   },
   update(material, params) {
     const m = material as THREE.MeshPhysicalMaterial;
-    m.color.set(params.color);
-    m.transmission = params.transmission;
+    m.color.copy(glassBody(params.color));
+    m.opacity = glassOpacity(params.transmission);
     m.needsUpdate = true;
   },
 });
+
+/** The body is a dark tint of the chosen colour: a bright body would add white diffuse light and make clear glass look milky; reflections and the backdrop do the work. */
+function glassBody(color: string): THREE.Color {
+  return new THREE.Color(color).multiplyScalar(0.12);
+}
+
+/** More transmission = clearer glass. 0.9 (the default) gives a light, mostly clear body. */
+function glassOpacity(transmission: number): number {
+  return 1 - 0.75 * transmission;
+}
 
 const toon = defineMaterial({
   id: 'toon',
