@@ -15,7 +15,7 @@ import {
 import { registerAllContent } from 'forma/content';
 
 let contentRegistered = false;
-function ensureContentRegistered(): void {
+export function ensureContentRegistered(): void {
   if (contentRegistered) return;
   registerAllContent();
   contentRegistered = true;
