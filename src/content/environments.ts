@@ -559,10 +559,10 @@ function hdriEnvironment(opts: { id: string; label: string; hdrPath: string; bac
   });
 }
 
-// Royal Esplanade, Venice Sunset and Photo Studio Loft Hall by Greg Zaal, polyhaven.com, CC0.
-const courtyard = hdriEnvironment({ id: 'courtyard', label: 'Courtyard', hdrPath: 'royal_esplanade_1k.hdr', background: 0x15171f, ambient: 0.3, key: 0.6 });
-const canalDusk = hdriEnvironment({ id: 'canal-dusk', label: 'Canal dusk', hdrPath: 'venice_sunset_1k.hdr', background: 0xc9cdea, ambient: 0.3, key: 0.6 });
-const loftHall = hdriEnvironment({ id: 'loft-hall', label: 'Loft hall', hdrPath: 'photo_studio_loft_hall_1k.hdr', background: 0xe6e2dc, ambient: 0.3, key: 0.6 });
+// Royal Esplanade, Venice Sunset and Photo Studio Loft Hall by Greg Zaal, polyhaven.com, CC0 (1K originals averaged to 512x256: indistinguishable on chrome, a quarter of the download).
+const courtyard = hdriEnvironment({ id: 'courtyard', label: 'Courtyard', hdrPath: 'royal_esplanade_512.hdr', background: 0x15171f, ambient: 0.3, key: 0.6 });
+const canalDusk = hdriEnvironment({ id: 'canal-dusk', label: 'Canal dusk', hdrPath: 'venice_sunset_512.hdr', background: 0xc9cdea, ambient: 0.3, key: 0.6 });
+const loftHall = hdriEnvironment({ id: 'loft-hall', label: 'Loft hall', hdrPath: 'photo_studio_loft_hall_512.hdr', background: 0xe6e2dc, ambient: 0.3, key: 0.6 });
 
 export function registerEnvironments(): void {
   for (const def of [studio, gradientSky, neonRoom, sunset, midnight, softbox, aurora, duskRose, paperWarm, forestNight, deepSpace, courtyard, canalDusk, loftHall]) {
