@@ -523,8 +523,49 @@ const deepSpace = defineEnvironment({
   },
 });
 
+/** An environment whose reflections come from a real photographed HDRI (Poly Haven, CC0), so
+ * metal and glass have something detailed to reflect: a flat gradient gives chrome a
+ * flat, dark face. The backdrop is its own plain colour, separate from what is
+ * reflected, and the HDRI loads only when the environment is chosen. */
+function hdriEnvironment(opts: { id: string; label: string; hdrPath: string; background: number; ambient: number; key: number }) {
+  return defineEnvironment({
+    id: opts.id,
+    label: opts.label,
+    category: 'lighting',
+    hdrPath: opts.hdrPath,
+    parameterSchema: LIGHTING_SCHEMA,
+    defaultParameters: DEFAULT_LIGHTING,
+    update: updateLighting,
+    create(params, ctx) {
+      ctx.scene.background = new THREE.Color(opts.background);
+      const ambient = new THREE.AmbientLight(0xffffff, opts.ambient);
+      const key = new THREE.DirectionalLight(0xffffff, opts.key);
+      key.position.set(0.4, 0.8, 0.6);
+      const directional = createDirectional(ctx, params);
+      ctx.scene.add(ambient, key);
+      const lights = [ambient, key, directional];
+      let disposed = false;
+      const handle: LightHandle = {
+        lights,
+        dispose() {
+          if (disposed) return;
+          disposed = true;
+          ctx.scene.remove(...lights);
+          ctx.scene.background = null;
+        },
+      };
+      return handle;
+    },
+  });
+}
+
+// Royal Esplanade, Venice Sunset and Photo Studio Loft Hall by Greg Zaal, polyhaven.com, CC0 (1K originals averaged to 512x256: indistinguishable on chrome, a quarter of the download).
+const courtyard = hdriEnvironment({ id: 'courtyard', label: 'Courtyard', hdrPath: 'royal_esplanade_512.hdr', background: 0x15171f, ambient: 0.3, key: 0.6 });
+const canalDusk = hdriEnvironment({ id: 'canal-dusk', label: 'Canal dusk', hdrPath: 'venice_sunset_512.hdr', background: 0xc9cdea, ambient: 0.3, key: 0.6 });
+const loftHall = hdriEnvironment({ id: 'loft-hall', label: 'Loft hall', hdrPath: 'photo_studio_loft_hall_512.hdr', background: 0xe6e2dc, ambient: 0.3, key: 0.6 });
+
 export function registerEnvironments(): void {
-  for (const def of [studio, gradientSky, neonRoom, sunset, midnight, softbox, aurora, duskRose, paperWarm, forestNight, deepSpace]) {
+  for (const def of [studio, gradientSky, neonRoom, sunset, midnight, softbox, aurora, duskRose, paperWarm, forestNight, deepSpace, courtyard, canalDusk, loftHall]) {
     if (!environmentRegistry.get(def.id)) environmentRegistry.register(def);
   }
 }
