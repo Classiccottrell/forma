@@ -36,8 +36,10 @@ experience of *choosing and judging* a finished scene. PR #39 replaces the
 `PresetGallery`'s styled swatches with actual scene captures, pending visual
 review. `Into the Well` points at `funnel`, which is present in Linefield's
 current 33-piece manifest and its shared-current bridge. The earlier
-18-piece mismatch is resolved upstream; verify Forma's vendored bake and
-offline composed export against that published contract before closing F0.
+18-piece mismatch is resolved. F0 was verified on 2026-12-05: the public,
+committed and vendored `funnel.html` files have the same SHA-256; a vendored
+Forma app build succeeded; and `app/e2e/verify-composed.mjs` passed 10/10,
+including an offline file with both members, flow, palette and pointer.
 
 ## Current integration and review queue (2026-12-05)
 
@@ -62,7 +64,7 @@ the accepted visual system; F7 is the owner release review.
 
 | Order | Backlog item | Acceptance evidence |
 | --- | --- | --- |
-| F0 | **Verify the Linefield scene contract.** `funnel` is now published in Linefield. Confirm `LINEFIELD_PIECES`, composed scenes, homepage, vendored fallback and remote baked source all agree with it. | Every composed scene resolves to a current public Linefield piece; the downloaded standalone page works offline and the shared current visibly affects both layers. |
+| F0 ✓ | **Linefield scene contract verified 2026-12-05.** `funnel` is published; its public, committed and vendored bakes match byte for byte. | Vendored app build passed. The downloaded standalone page worked offline with both layers, current flow/palette/pointer, and the `Into the Well` preview; 10/10 composed browser checks passed. |
 | F1 | **Art-direction audit before more content.** Capture every one of the 30 shapes in one consistent neutral setup, then a deeper matrix of representative shapes (Soft Blob, Knot, Vase, Card, Torus, Gem, Spring), materials and Solid/Liquid/Gas states under at least two environments. Rank silhouette, material identity, lighting, contact, motion and card-size recognition. | A reviewed contact sheet names what is weak and assigns a bounded fix to a specific shape, material, environment or matter state. No catalog growth is needed to pass. |
 | F2 | **Real preview assets.** Generate committed, deterministic thumbnails from actual Forma compositions for every preset and the principal shape/material choices. Include source hashes so stale captures fail a check. | Picker thumbnails match what opens; each remains legible at its displayed size, including dark/light surroundings and a phone viewport. A source change cannot silently leave old images. |
 | F3 | **Curated scene families.** Build on the ten full-composition presets with purposeful Solid, Liquid and Gas starters, including the shared Whisper/Ink/Neon/Drift/Dense vocabulary where a paired Linefield scene uses it. Keep a small number of excellent examples rather than multiplying every axis. | Each starter differs in silhouette, material, environment, motion and foreground balance; choosing one is a complete, usable scene. Presets can be edited without stranded values. |
