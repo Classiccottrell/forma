@@ -1,10 +1,10 @@
 # Forma production roadmap from a React Bits research sample
 
-Proposed 2026-11-26. This extends the V2 Matter plan in `BRIEF.md`; it does not
+Proposed 2026-11-26; reconciled 2026-12-05. This extends the V2 Matter plan in `BRIEF.md`; it does not
 replace the owner's visual acceptance gate or the decision to keep the shape
 catalog at 30. Each numbered item is a reviewable delivery, with its own
-before/after images and focused browser checks. The cross-project catalog
-decision (F0) precedes further composed-scene work.
+before/after images and focused browser checks. Review the open implementation
+PRs against these items before starting overlapping work.
 
 ## Research scope and lessons
 
@@ -32,16 +32,37 @@ pages alone:
 Forma already has a typed composition engine, 30 shapes, 21 materials, matter
 states, atmosphere, ten presets, PNG/HTML/scene-link exports, reduced-motion
 handling and a Linefield bridge. The weak point to address first is the
-experience of *choosing and judging* a finished scene. The current
-`PresetGallery` uses styled placeholder swatches rather than captured scene
-images, and the composed scene `Into the Well` points at `funnel`, which is
-not in Linefield's current 18-piece manifest.
+experience of *choosing and judging* a finished scene. PR #39 replaces the
+`PresetGallery`'s styled swatches with actual scene captures, pending visual
+review. `Into the Well` points at `funnel`, which is present in Linefield's
+current 33-piece manifest and its shared-current bridge. The earlier
+18-piece mismatch is resolved upstream; verify Forma's vendored bake and
+offline composed export against that published contract before closing F0.
+
+## Current integration and review queue (2026-12-05)
+
+The newer Forma PRs are proposed work, not shipped main. Merge order and
+visual acceptance matter more than the PR number. Track each against the
+acceptance evidence below.
+
+| Priority | Work already proposed | Decision or remaining evidence |
+| --- | --- | --- |
+| 1 | [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4) and [Forma #43](https://github.com/Classiccottrell/forma/pull/43), liquid reflection/material finish | Review the material frames and land cc-webgl first; #43 calls its new FluidPass API. Re-run Forma's build and composed export on the resulting integration branch. |
+| 2 | [#39](https://github.com/Classiccottrell/forma/pull/39) real preset captures; [#40](https://github.com/Classiccottrell/forma/pull/40) neutral tone mapping; [#44](https://github.com/Classiccottrell/forma/pull/44) HDRI choices; [#46](https://github.com/Classiccottrell/forma/pull/46) glass; [#48](https://github.com/Classiccottrell/forma/pull/48) Soft Blob; [#49](https://github.com/Classiccottrell/forma/pull/49) fill and shadow | Compare the same scenes at picker, card and hero sizes after combining changes. Choose environments by eye, check glass transparency and shadow contact on a real GPU, and recapture thumbnails only after the accepted look stabilizes. These branches can conflict visually even when Git reports a clean merge. |
+| 3 | [#45](https://github.com/Classiccottrell/forma/pull/45) scene links and [#47](https://github.com/Classiccottrell/forma/pull/47) editor presence | Test deep links from a cold load and back/forward navigation. Check intro, hover, focus, touch, reduced motion and replay against the final scene renderer. |
+| 4 | [#41](https://github.com/Classiccottrell/forma/pull/41) per-route budgets and [#42](https://github.com/Classiccottrell/forma/pull/42) unused images | Integrate after final assets are chosen; measure each route and verify no removed image is needed by an export or linked scene. #42's PR asks for owner approval before its deletion is merged. |
+
+**Next unstarted work:** F1's 30-shape neutral sheet and scored material/state
+matrix, then F2's source-hash stale-capture gate. Without those, a handful of
+improved presets and materials cannot establish that the full catalog is
+production ready. F5 context frames and F6 lifecycle/export reliability follow
+the accepted visual system; F7 is the owner release review.
 
 ## Delivery order
 
 | Order | Backlog item | Acceptance evidence |
 | --- | --- | --- |
-| F0 | **Resolve the Linefield scene contract.** Choose either a published `funnel` or a re-authored `Into the Well` using an existing piece. Align `LINEFIELD_PIECES`, composed scenes, homepage, vendored fallback and remote baked source. | Every composed scene resolves to a current public Linefield piece; the downloaded standalone page works offline and the shared current visibly affects both layers. |
+| F0 | **Verify the Linefield scene contract.** `funnel` is now published in Linefield. Confirm `LINEFIELD_PIECES`, composed scenes, homepage, vendored fallback and remote baked source all agree with it. | Every composed scene resolves to a current public Linefield piece; the downloaded standalone page works offline and the shared current visibly affects both layers. |
 | F1 | **Art-direction audit before more content.** Capture every one of the 30 shapes in one consistent neutral setup, then a deeper matrix of representative shapes (Soft Blob, Knot, Vase, Card, Torus, Gem, Spring), materials and Solid/Liquid/Gas states under at least two environments. Rank silhouette, material identity, lighting, contact, motion and card-size recognition. | A reviewed contact sheet names what is weak and assigns a bounded fix to a specific shape, material, environment or matter state. No catalog growth is needed to pass. |
 | F2 | **Real preview assets.** Generate committed, deterministic thumbnails from actual Forma compositions for every preset and the principal shape/material choices. Include source hashes so stale captures fail a check. | Picker thumbnails match what opens; each remains legible at its displayed size, including dark/light surroundings and a phone viewport. A source change cannot silently leave old images. |
 | F3 | **Curated scene families.** Build on the ten full-composition presets with purposeful Solid, Liquid and Gas starters, including the shared Whisper/Ink/Neon/Drift/Dense vocabulary where a paired Linefield scene uses it. Keep a small number of excellent examples rather than multiplying every axis. | Each starter differs in silhouette, material, environment, motion and foreground balance; choosing one is a complete, usable scene. Presets can be edited without stranded values. |
