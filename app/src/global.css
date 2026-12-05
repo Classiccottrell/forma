@@ -61,6 +61,95 @@ body {
   background-repeat: no-repeat;
   background-size: cover;
 }
+.preview-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #11131a;
+  transition: inset .25s ease, width .25s ease, height .25s ease;
+}
+.preview-frame:not(.preview-frame-object) {
+  top: 112px;
+  bottom: 94px;
+  left: 24px;
+  right: 384px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.42);
+}
+.app-shell[data-panel-collapsed='true'] .preview-frame:not(.preview-frame-object) { right: 24px; }
+.preview-frame-card {
+  width: min(480px, calc(100vw - 432px));
+  height: min(480px, calc(100vh - 220px));
+  min-width: 280px;
+  min-height: 280px;
+  margin: auto;
+}
+.app-shell[data-panel-collapsed='true'] .preview-frame-card { width: min(480px, calc(100vw - 48px)); }
+.preview-frame-mobile {
+  width: min(350px, calc(100vw - 432px));
+  height: min(650px, calc(100vh - 206px));
+  min-width: 280px;
+  min-height: 360px;
+  margin: auto;
+  border-radius: 26px !important;
+}
+.app-shell[data-panel-collapsed='true'] .preview-frame-mobile { width: min(350px, calc(100vw - 48px)); }
+.preview-foreground {
+  position: absolute;
+  z-index: 1;
+  left: 7%;
+  bottom: 10%;
+  width: min(49%, 490px);
+  color: #f8f7f3;
+  pointer-events: none;
+  text-shadow: 0 2px 22px rgba(0,0,0,.36);
+}
+.preview-foreground-dark { color: #161a21; text-shadow: 0 2px 20px rgba(255,255,255,.55); }
+.preview-eyebrow { display: block; font: 10px var(--mono); letter-spacing: .18em; text-transform: uppercase; }
+.preview-foreground h2 { margin: 16px 0 12px; font: clamp(32px, 4.8vw, 72px)/.97 var(--display); letter-spacing: -.025em; }
+.preview-foreground p { margin: 0 0 24px; font: 13px/1.5 var(--mono); max-width: 32ch; }
+.preview-cta { display: inline-flex; gap: 36px; align-items: center; padding: 12px 0; border-top: 1px solid currentColor; font: 11px var(--mono); }
+.preview-frame-card .preview-foreground, .preview-frame-mobile .preview-foreground { left: 8%; bottom: 8%; width: 84%; }
+.preview-frame-card .preview-foreground h2, .preview-frame-mobile .preview-foreground h2 { font-size: clamp(30px, 3vw, 42px); }
+.preview-frame-card .preview-foreground p { display: none; }
+.context-toolbar {
+  position: absolute;
+  top: 72px;
+  left: 24px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font: 11px var(--mono);
+}
+.context-toolbar > label { text-transform: uppercase; letter-spacing: .1em; }
+.context-toolbar select, .context-copy-editor summary {
+  padding: 8px 10px;
+  color: var(--text);
+  background: #191a20;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 6px;
+  font: 11px var(--mono);
+}
+.context-copy-editor summary { cursor: pointer; }
+.context-copy-fields {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  width: min(320px, calc(100vw - 48px));
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: #191a20;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 8px;
+  box-shadow: 0 16px 50px rgba(0,0,0,.5);
+}
+.context-copy-fields label { display: grid; gap: 5px; color: var(--text-dim); }
+.context-copy-fields input, .context-copy-fields select { width: 100%; padding: 8px; color: var(--text); background: #0f1015; border: 1px solid rgba(255,255,255,.2); border-radius: 4px; font: 12px var(--mono); }
+.context-copy-fields p { margin: 0; line-height: 1.5; }
 .app-shell[data-backdrop='gradient'] .viewport-host { background-image: linear-gradient(180deg, #202634, #7b7088 58%, #d49a7f); }
 .app-shell[data-backdrop='transparent'] .viewport-host { background-color: #17191f; background-image: repeating-conic-gradient(#20232a 0 25%, #17191f 0 50%); background-size: 24px 24px; }
 
@@ -698,6 +787,11 @@ textarea:focus-visible {
 /* Mobile / narrow viewports — M3 item 4. Panel goes full-width and slides fully
    off-screen when collapsed; topbar wraps instead of overflowing. */
 @media (max-width: 640px) {
+  .context-toolbar { top: 64px; left: 12px; }
+  .preview-frame:not(.preview-frame-object) { left: 12px; right: 12px !important; top: 112px; bottom: 110px; }
+  .preview-frame-card { width: min(420px, calc(100vw - 24px)); height: min(420px, calc(100vh - 222px)); min-width: 0; min-height: 0; }
+  .preview-frame-mobile { width: min(350px, calc(100vw - 24px)); height: min(620px, calc(100vh - 222px)); min-width: 0; min-height: 0; }
+  .preview-foreground h2 { font-size: clamp(30px, 8vw, 48px); }
   /* One row that scrolls sideways, instead of a wrapped block of buttons that covers
      the panel. */
   .topbar {

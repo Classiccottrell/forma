@@ -15,6 +15,8 @@ export interface ViewportProps {
   defaultAutoSpin?: boolean;
   /** Auto-spin as degrees per second around the object (0 while off), for exports. */
   onSpinChange?: (degreesPerSecond: number) => void;
+  previewMode?: 'object' | 'landing' | 'card' | 'mobile';
+  previewCopy?: { eyebrow: string; headline: string; body: string; tone: 'light' | 'dark' };
 }
 
 export interface PresentationState {
@@ -33,7 +35,7 @@ export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, el
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
  * toggle state (roadmap §6). */
-export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange }: ViewportProps) {
+export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy }: ViewportProps) {
   const reducedMotion = useReducedMotion();
   const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
   const [spinSpeed, setSpinSpeed] = useState(2.2);
@@ -129,7 +131,17 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
 
   return (
     <>
-      <div ref={hostRef} className="viewport-host" data-testid="viewport-host" />
+      <div className={`preview-frame preview-frame-${previewMode}`} data-testid="preview-frame" data-preview-mode={previewMode}>
+        <div ref={hostRef} className="viewport-host" data-testid="viewport-host" />
+        {previewMode !== 'object' && previewCopy && (
+          <div className={`preview-foreground preview-foreground-${previewCopy.tone}`} aria-label="Sample page content">
+            <span className="preview-eyebrow">{previewCopy.eyebrow}</span>
+            <h2>{previewCopy.headline}</h2>
+            <p>{previewCopy.body}</p>
+            <span className="preview-cta" aria-hidden="true">Explore collection <span>↗</span></span>
+          </div>
+        )}
+      </div>
       {contextLost && <div className="viewport-fallback" role="status">Renderer recovering…</div>}
       <div className="toolbelt">
         <button
