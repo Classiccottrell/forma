@@ -296,7 +296,12 @@ void main() {
     this.renderer.getDrawingBufferSize(this.crack.uBuf.value);
     u.uTime.value = this.reducedMotion ? 0 : elapsed;
     u.uState.value = this.formNow;
-    u.uDisperse.value = d;
+    // Gas should still read as the chosen object through the middle of a
+    // transition. The particle shader's outward spread is strong enough that
+    // a linear Disperse value turns every shape into the same full-frame haze
+    // around 0.5. Delay only its *visual* spread; the authored value, trigger,
+    // page-current state and the fully dispersed end state stay unchanged.
+    u.uDisperse.value = d * (1 - w.gas) + d * d * w.gas;
     u.uPointer.value.copy(this.pointer);
     u.uPush.value += ((this.pointerActive && !this.reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
     const cursor = this.reducedMotion ? 'off' : s.cursor;
