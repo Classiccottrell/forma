@@ -520,6 +520,10 @@ visitor actually hits. Three steps, in order:
 
 - **Polish slice (in progress):** prioritize a small set of visibly distinct shapes,
   environments, materials, presets, and browser thumbnails before broad library expansion.
+  A 2026-12-05 [30-shape and 42-look baseline](app/reviews/2026-12-05-review.md)
+  found that Gas loses shape identity, Liquid loses material identity, and
+  several material/environment pairs wash out depth. Fix these in focused
+  reviewable changes before declaring the visual catalog ready.
 - Add visual-reference cards to every picker so selection communicates appearance, not only labels.
 - [x] Normalize shape framing automatically so geometry changes stay legible in one viewport.
 - [x] Expand toward the source plan: 30–40 shapes, 20+ materials, 6–8 environments, 5–6 effects.
