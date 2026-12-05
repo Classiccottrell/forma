@@ -54,22 +54,26 @@ acceptance evidence below.
 | 3 | [#45](https://github.com/Classiccottrell/forma/pull/45) scene links and [#47](https://github.com/Classiccottrell/forma/pull/47) editor presence | Test deep links from a cold load and back/forward navigation. Check intro, hover, focus, touch, reduced motion and replay against the final scene renderer. |
 | 4 | [#41](https://github.com/Classiccottrell/forma/pull/41) per-route budgets and [#42](https://github.com/Classiccottrell/forma/pull/42) unused images | Integrate after final assets are chosen; measure each route and verify no removed image is needed by an export or linked scene. #42's PR asks for owner approval before its deletion is merged. |
 
-**Next unstarted work:** F1's 30-shape neutral sheet and scored material/state
-matrix, then F2's source-hash stale-capture gate. Without those, a handful of
-improved presets and materials cannot establish that the full catalog is
-production ready. F5 context frames and F6 lifecycle/export reliability follow
-the accepted visual system; F7 is the owner release review.
+**Current execution status (2026-12-05):** F1's 30-shape and 42-frame material
+audit is in [Forma #50](https://github.com/Classiccottrell/forma/pull/50).
+The first F4 fix, Gas midpoint readability, is in
+[#51](https://github.com/Classiccottrell/forma/pull/51). F5's landing/card/mobile
+frames and editable foreground copy are in
+[#52](https://github.com/Classiccottrell/forma/pull/52). These are draft,
+unmerged slices. F2's source-hash stale-capture gate, F3 curated starters,
+the remaining F4 pairings, F5 pause/replay/snapshot/reduced-motion still,
+F6 lifecycle/export reliability, and F7 owner release review remain open.
 
 ## Delivery order
 
 | Order | Backlog item | Acceptance evidence |
 | --- | --- | --- |
 | F0 ✓ | **Linefield scene contract verified 2026-12-05.** `funnel` is published; its public, committed and vendored bakes match byte for byte. | Vendored app build passed. The downloaded standalone page worked offline with both layers, current flow/palette/pointer, and the `Into the Well` preview; 10/10 composed browser checks passed. |
-| F1 | **Art-direction audit before more content.** Capture every one of the 30 shapes in one consistent neutral setup, then a deeper matrix of representative shapes (Soft Blob, Knot, Vase, Card, Torus, Gem, Spring), materials and Solid/Liquid/Gas states under at least two environments. Rank silhouette, material identity, lighting, contact, motion and card-size recognition. | A reviewed contact sheet names what is weak and assigns a bounded fix to a specific shape, material, environment or matter state. No catalog growth is needed to pass. |
+| F1 ✓ | **Art-direction audit before more content.** [#50](https://github.com/Classiccottrell/forma/pull/50) captures all 30 shapes and 42 representative material/matter combinations, with ranked findings and reproducible browser scripts. | The reviewed sheets identify Gas shape loss, Liquid material loss, weak material/environment pairings, ambiguous picker silhouettes and inconsistent contact. Owner visual acceptance is still needed for the follow-up fixes. |
 | F2 | **Real preview assets.** Generate committed, deterministic thumbnails from actual Forma compositions for every preset and the principal shape/material choices. Include source hashes so stale captures fail a check. | Picker thumbnails match what opens; each remains legible at its displayed size, including dark/light surroundings and a phone viewport. A source change cannot silently leave old images. |
 | F3 | **Curated scene families.** Build on the ten full-composition presets with purposeful Solid, Liquid and Gas starters, including the shared Whisper/Ink/Neon/Drift/Dense vocabulary where a paired Linefield scene uses it. Keep a small number of excellent examples rather than multiplying every axis. | Each starter differs in silhouette, material, environment, motion and foreground balance; choosing one is a complete, usable scene. Presets can be edited without stranded values. |
-| F4 | **Finish pass, one visual family per PR.** Tune material response and reflections, object edge quality, contact shadow, haze/particle depth and the transition between matter states. Prioritize combinations the F1 audit finds weak; close every flagged shape before calling the catalog ready. | Side-by-side captures at hero, card and square export sizes show distinct material identity and no clipped object, dead reflection, detached shadow or unreadable gas. Owner accepts each family. |
-| F5 | **Scene context preview.** Offer landing, card and mobile frames with editable foreground copy, plus pause, replay, snapshot and a reduced-motion still. Keep the existing exact scene link and composed export. | A user can judge contrast, scale, safe space and motion around real content before export. Preview and embedded output agree at the same time/state. |
+| F4 (in progress) | **Finish pass, one visual family per PR.** [#51](https://github.com/Classiccottrell/forma/pull/51) delays Gas's visual spread through the midpoint, preserving Torus/Spring identity in a 12-frame browser capture. Other material/lighting/contact findings remain. | Side-by-side captures at hero, card and square export sizes show distinct material identity and no clipped object, dead reflection, detached shadow or unreadable gas. Owner accepts each family. |
+| F5 (in progress) | **Scene context preview.** [#52](https://github.com/Classiccottrell/forma/pull/52) adds landing, card and mobile frames with editable foreground copy and tone; browser captures verify the live canvas resizes on desktop and phone. Pause, replay, context snapshot and reduced-motion still remain. | A user can judge contrast, scale, safe space and motion around real content before export. Preview and embedded output agree at the same time/state. |
 | F6 | **Lifecycle and export reliability.** Finish the open `BRIEF.md` H2/H3 work: cancellation and disposal ownership, versioned composition migrations, context-loss and repeated-mount browser tests, and high-DPI/export failure checks. Add a user-facing WebGL fallback state. | No leaked renderer/texture on repeated swaps; malformed or old compositions get a stable recovery path; PNG/standalone HTML/hosted embed survive failure and render as promised. |
 | F7 | **Release review.** Run real-device desktop/phone GPU checks, accessibility and keyboard sweep, performance/size measurement, and owner review of the full scene contact sheet. | Documented release results and owner visual acceptance; then the existing V2 release gate can close. |
 
