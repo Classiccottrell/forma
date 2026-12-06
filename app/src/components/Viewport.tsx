@@ -17,6 +17,9 @@ export interface ViewportProps {
   onSpinChange?: (degreesPerSecond: number) => void;
   previewMode?: 'object' | 'landing' | 'card' | 'mobile';
   previewCopy?: { eyebrow: string; headline: string; body: string; tone: 'light' | 'dark' };
+  motionPaused?: boolean;
+  onMotionPauseChange?: (paused: boolean) => void;
+  onReplayMotion?: () => void;
 }
 
 export interface PresentationState {
@@ -35,7 +38,7 @@ export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, el
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
  * toggle state (roadmap §6). */
-export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy }: ViewportProps) {
+export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
   const reducedMotion = useReducedMotion();
   const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
   const [spinSpeed, setSpinSpeed] = useState(2.2);
@@ -144,6 +147,10 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       </div>
       {contextLost && <div className="viewport-fallback" role="status">Renderer recovering…</div>}
       <div className="toolbelt">
+        <button type="button" className="btn" onClick={() => onMotionPauseChange?.(!motionPaused)} disabled={!scheduler} data-testid="pause-motion">
+          {motionPaused ? 'Resume motion' : 'Pause motion'}
+        </button>
+        <button type="button" className="btn" onClick={onReplayMotion} disabled={!scheduler} data-testid="replay-motion">Replay motion</button>
         <button
           type="button"
           className={`btn${autoSpin ? ' toggle-on' : ''}`}

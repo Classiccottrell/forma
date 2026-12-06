@@ -48,6 +48,24 @@ try {
   if (await page.locator('.preview-foreground h2').textContent() !== 'The space between things') throw new Error('foreground copy did not update');
   await page.getByLabel('Text color').selectOption('dark');
   if (!await page.locator('.preview-foreground-dark').count()) throw new Error('foreground tone did not update');
+  await page.getByTestId('auto-spin-toggle').click();
+  await page.waitForTimeout(600);
+  await page.getByTestId('pause-motion').click();
+  const cameraPosition = () => page.evaluate(() => {
+    const camera = window.__formaDebug?.camera;
+    return camera ? [camera.position.x, camera.position.y, camera.position.z] : null;
+  });
+  const pausedAt = await cameraPosition();
+  await page.waitForTimeout(700);
+  const pausedAfter = await cameraPosition();
+  if (!pausedAt || JSON.stringify(pausedAt) !== JSON.stringify(pausedAfter)) throw new Error('pause did not freeze camera motion');
+  await page.getByTestId('replay-motion').click();
+  await page.waitForTimeout(700);
+  const replayed = await cameraPosition();
+  if (!replayed || JSON.stringify(replayed) === JSON.stringify(pausedAfter)) throw new Error('replay did not restart motion');
+  await page.getByTestId('pause-motion').click();
+  await page.getByTestId('reset-composition').click();
+  await page.getByTestId('pause-motion').getByText('Pause motion').waitFor();
   await page.close();
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   phone.on('pageerror', (error) => errors.push(String(error)));
@@ -68,6 +86,13 @@ try {
       && Math.abs(canvas.height - Math.round(bounds.height - 2)) <= 2;
   }, null, { timeout: 20_000 });
   await phone.waitForTimeout(1500);
+  const phoneLayout = await phone.evaluate(() => {
+    const frameBottom = document.querySelector('[data-testid="preview-frame"]').getBoundingClientRect().bottom;
+    return [...document.querySelectorAll('.toolbelt button')].map((button) => ({
+      text: button.textContent.trim(), top: button.getBoundingClientRect().top, bottom: button.getBoundingClientRect().bottom, frameBottom,
+    }));
+  });
+  if (phoneLayout.some(({ top, bottom, frameBottom }) => top < frameBottom || bottom > 844)) throw new Error(`phone transport overlaps preview or viewport: ${JSON.stringify(phoneLayout)}`);
   writeFileSync(resolve(out, 'phone.png'), await phone.screenshot());
   await phone.close();
   if (errors.length) throw new Error(errors.join('\n'));

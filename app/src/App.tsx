@@ -46,7 +46,24 @@ export default function App() {
   const [presentation, setPresentation] = useState<PresentationState>(() => (shared ? presentationFromView(shared.view, DEFAULT_PRESENTATION) : DEFAULT_PRESENTATION));
   const [previewMode, setPreviewMode] = useState<'object' | 'landing' | 'card' | 'mobile'>('object');
   const [previewCopy, setPreviewCopy] = useState({ eyebrow: 'A DIFFERENT PERSPECTIVE', headline: 'Shape the feeling of a page.', body: 'An object with room for your story.', tone: 'light' as 'light' | 'dark' });
+  const [motionPaused, setMotionPaused] = useState(false);
   const historyRef = useRef<{ past: Composition[]; future: Composition[] }>({ past: [], future: [] });
+
+  useEffect(() => {
+    if (!scheduler) return;
+    if (motionPaused) scheduler.stop();
+    else scheduler.start();
+  }, [scheduler, motionPaused]);
+
+  // An edit needs a render even if a user paused to inspect a frame.
+  useEffect(() => { setMotionPaused(false); }, [current]);
+
+  function replayMotion(): void {
+    if (!scheduler) return;
+    scheduler.stop();
+    scheduler.start(); // resets the elapsed clock that drives scene motion
+    setMotionPaused(false);
+  }
 
   // The contact shadow is rendered under the object by the runtime; Presentation drives it.
   useEffect(() => {
@@ -192,7 +209,7 @@ export default function App() {
       <main className="viewport-region" aria-label="Preview">
         <div className="context-toolbar" aria-label="Preview context">
           <label htmlFor="preview-context">View as</label>
-          <select id="preview-context" value={previewMode} onChange={(event) => setPreviewMode(event.target.value as typeof previewMode)}>
+          <select id="preview-context" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); setMotionPaused(false); }}>
             <option value="object">Object</option>
             <option value="landing">Landing page</option>
             <option value="card">Card</option>
@@ -209,8 +226,8 @@ export default function App() {
             </div>
           </details>}
         </div>
-        <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation} onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))} onSpinChange={setSpin} previewMode={previewMode} previewCopy={previewCopy} />
-        <OnboardingHint />
+        <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation} onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))} onSpinChange={setSpin} previewMode={previewMode} previewCopy={previewCopy} motionPaused={motionPaused} onMotionPauseChange={setMotionPaused} onReplayMotion={replayMotion} />
+        {previewMode === 'object' && <OnboardingHint />}
       </main>
 
       <ControlPanel

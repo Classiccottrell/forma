@@ -788,9 +788,9 @@ textarea:focus-visible {
    off-screen when collapsed; topbar wraps instead of overflowing. */
 @media (max-width: 640px) {
   .context-toolbar { top: 64px; left: 12px; }
-  .preview-frame:not(.preview-frame-object) { left: 12px; right: 12px !important; top: 112px; bottom: 110px; }
-  .preview-frame-card { width: min(420px, calc(100vw - 24px)); height: min(420px, calc(100vh - 222px)); min-width: 0; min-height: 0; }
-  .preview-frame-mobile { width: min(350px, calc(100vw - 24px)); height: min(620px, calc(100vh - 222px)); min-width: 0; min-height: 0; }
+  .preview-frame:not(.preview-frame-object) { left: 12px; right: 12px !important; top: 112px; bottom: 150px; }
+  .preview-frame-card { width: min(420px, calc(100vw - 24px)); height: min(420px, calc(100vh - 262px)); min-width: 0; min-height: 0; }
+  .preview-frame-mobile { width: min(350px, calc(100vw - 24px)); height: min(580px, calc(100vh - 262px)); min-width: 0; min-height: 0; }
   .preview-foreground h2 { font-size: clamp(30px, 8vw, 48px); }
   /* One row that scrolls sideways, instead of a wrapped block of buttons that covers
      the panel. */
