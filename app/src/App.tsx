@@ -7,6 +7,7 @@ import { ControlPanel, orderByStage } from './components/ControlPanel';
 import { SurpriseMeButton } from './components/SurpriseMeButton';
 import { OnboardingHint } from './components/OnboardingHint';
 import { presentationFromView, readSceneLink } from './sceneLink';
+import { useReducedMotion } from './hooks/useReducedMotion';
 
 /** The editor frames the object with room around it, so dispersed matter (gas, the
  * liquid puddle) stays in view. Module-level: the runtime reads it once at mount. */
@@ -46,20 +47,31 @@ export default function App() {
   const [presentation, setPresentation] = useState<PresentationState>(() => (shared ? presentationFromView(shared.view, DEFAULT_PRESENTATION) : DEFAULT_PRESENTATION));
   const [previewMode, setPreviewMode] = useState<'object' | 'landing' | 'card' | 'mobile'>('object');
   const [previewCopy, setPreviewCopy] = useState({ eyebrow: 'A DIFFERENT PERSPECTIVE', headline: 'Shape the feeling of a page.', body: 'An object with room for your story.', tone: 'light' as 'light' | 'dark' });
-  const [motionPaused, setMotionPaused] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const [motionPaused, setMotionPaused] = useState(reducedMotion);
   const historyRef = useRef<{ past: Composition[]; future: Composition[] }>({ past: [], future: [] });
 
   useEffect(() => {
     if (!scheduler) return;
-    if (motionPaused) scheduler.stop();
-    else scheduler.start();
-  }, [scheduler, motionPaused]);
+    if (motionPaused || reducedMotion) {
+      scheduler.stop();
+      if (reducedMotion && scene && runtime) {
+        // Stopping before the first animation frame can leave the WebGL buffer
+        // empty. Render a fixed-time still now, then once more after async
+        // environment assets have had a chance to resolve.
+        runtime.update(0, 0);
+        scene.render();
+        const refresh = window.setTimeout(() => { runtime.update(0, 0); scene.render(); }, 750);
+        return () => window.clearTimeout(refresh);
+      }
+    } else scheduler.start();
+  }, [scheduler, motionPaused, reducedMotion, scene, runtime, current, previewMode]);
 
   // An edit needs a render even if a user paused to inspect a frame.
-  useEffect(() => { setMotionPaused(false); }, [current]);
+  useEffect(() => { setMotionPaused(reducedMotion); }, [current, reducedMotion]);
 
   function replayMotion(): void {
-    if (!scheduler) return;
+    if (!scheduler || reducedMotion) return;
     scheduler.stop();
     scheduler.start(); // resets the elapsed clock that drives scene motion
     setMotionPaused(false);
@@ -209,7 +221,7 @@ export default function App() {
       <main className="viewport-region" aria-label="Preview">
         <div className="context-toolbar" aria-label="Preview context">
           <label htmlFor="preview-context">View as</label>
-          <select id="preview-context" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); setMotionPaused(false); }}>
+          <select id="preview-context" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); setMotionPaused(reducedMotion); }}>
             <option value="object">Object</option>
             <option value="landing">Landing page</option>
             <option value="card">Card</option>

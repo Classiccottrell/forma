@@ -12,8 +12,10 @@ or dark tone can be switched to inspect contrast and safe space. It is sample
 page content for the editor only; the exported Forma object remains separate.
 
 The toolbelt can pause and replay the scene motion. Editing the composition or
-changing context resumes motion so the new state can be inspected. The browser
-verifier checks those transitions and that the phone toolbelt stays below the
-preview frame. Context snapshots and a dedicated reduced-motion still remain
-in the F5 roadmap. Owner visual review should check several object sizes and
-backdrops on a real GPU and phone.
+changing context resumes motion so the new state can be inspected. When the
+system requests reduced motion, the preview stays still and replay is disabled;
+the [reduced-motion capture](reduced-motion.png) records this phone state. The
+browser verifier checks these transitions and that the phone toolbelt stays
+below the preview frame. Context snapshot export remains in the F5 roadmap.
+Owner visual review should check several object sizes and backdrops on a real
+GPU and phone.

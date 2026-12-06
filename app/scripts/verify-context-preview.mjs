@@ -95,6 +95,18 @@ try {
   if (phoneLayout.some(({ top, bottom, frameBottom }) => top < frameBottom || bottom > 844)) throw new Error(`phone transport overlaps preview or viewport: ${JSON.stringify(phoneLayout)}`);
   writeFileSync(resolve(out, 'phone.png'), await phone.screenshot());
   await phone.close();
+  const still = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  still.on('pageerror', (error) => errors.push(String(error)));
+  await still.goto(`${origin}/editor`, { waitUntil: 'domcontentloaded' });
+  await still.waitForSelector('canvas', { timeout: 30_000 });
+  await still.getByLabel('View as').selectOption('mobile');
+  await still.getByTestId('pause-motion').getByText('Still preview').waitFor();
+  if (await still.getByTestId('replay-motion').isEnabled()) throw new Error('replay enabled under reduced motion');
+  await still.getByTestId('reset-composition').click();
+  if (await still.getByTestId('pause-motion').isEnabled()) throw new Error('edit resumed reduced-motion preview');
+  await still.waitForTimeout(1100);
+  writeFileSync(resolve(out, 'reduced-motion.png'), await still.screenshot());
+  await still.close();
   if (errors.length) throw new Error(errors.join('\n'));
 
   const sheet = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });

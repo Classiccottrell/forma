@@ -147,10 +147,10 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       </div>
       {contextLost && <div className="viewport-fallback" role="status">Renderer recovering…</div>}
       <div className="toolbelt">
-        <button type="button" className="btn" onClick={() => onMotionPauseChange?.(!motionPaused)} disabled={!scheduler} data-testid="pause-motion">
-          {motionPaused ? 'Resume motion' : 'Pause motion'}
+        <button type="button" className="btn" onClick={() => onMotionPauseChange?.(!motionPaused)} disabled={!scheduler || reducedMotion} data-testid="pause-motion">
+          {reducedMotion ? 'Still preview' : motionPaused ? 'Resume motion' : 'Pause motion'}
         </button>
-        <button type="button" className="btn" onClick={onReplayMotion} disabled={!scheduler} data-testid="replay-motion">Replay motion</button>
+        <button type="button" className="btn" onClick={onReplayMotion} disabled={!scheduler || reducedMotion} data-testid="replay-motion">Replay motion</button>
         <button
           type="button"
           className={`btn${autoSpin ? ' toggle-on' : ''}`}
