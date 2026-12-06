@@ -1,10 +1,11 @@
 // Capture the actual built-in scenes used by PresetGallery. Run after the
 // library build with `npm run dev -- --port 5183 --strictPort` in app/.
 // Chrome uses SwiftShader so committed captures do not depend on a host GPU.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { captureManifest, MANIFEST } from './preset-capture-manifest.mjs';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = process.env.FORMA_DEV_ORIGIN ?? 'http://localhost:5183';
@@ -42,6 +43,8 @@ try {
     try {
       const errors = [];
       page.on('pageerror', error => errors.push(String(error)));
+      page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+      await page.goto(ORIGIN, { waitUntil: 'domcontentloaded' });
       const snippet = generateEmbedCode(preset.composition, {
         libraryUrl: `${ORIGIN}/embed/forma.js`,
         assetBase: `${ORIGIN}/`,
@@ -68,6 +71,12 @@ try {
   await sheet.setContent(`<style>body{margin:0;padding:18px;background:#111319;color:#fff;font:13px system-ui}main{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}figure{margin:0}img{display:block;width:100%;border-radius:8px}figcaption{padding:5px}</style><main>${tiles}</main>`);
   await sheet.screenshot({ path: '/tmp/forma-preset-sheet.png', fullPage: true });
   await sheet.close();
+  if (!only) {
+    writeFileSync(MANIFEST, JSON.stringify(captureManifest(presets), null, 2) + '\n');
+    console.log(`wrote ${MANIFEST}`);
+  } else {
+    console.log('partial capture: manifest unchanged; run a full capture before presets:check');
+  }
   console.log('review /tmp/forma-preset-sheet.png');
 } finally {
   await browser.close();

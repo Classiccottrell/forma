@@ -40,7 +40,11 @@ the library, run the app dev server on port 5183, then run
 `npm run presets:capture` in `app/`. This captures all ten with headless Chrome
 on SwiftShader and writes `/tmp/forma-preset-sheet.png` for visual review.
 Use `npm run presets:capture -- --only <preset-id>` for a focused recapture.
-Commit the changed PNGs with the preset change.
+That mode is for review only: it leaves `preset-captures.json` stale. A full
+capture writes the source, browser-bundle and per-image SHA-256 manifest;
+commit it with the PNGs. `npm run presets:check` runs automatically before an
+app build and fails if a render source, asset, bundle or captured PNG changes
+without a full recapture.
 
 **Why `npm run build` first, even for `npm run dev`.** `app/package.json`
 declares `"forma": "file:.."` — a real npm dependency resolved through the

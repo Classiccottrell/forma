@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "sourceHash": "f044accd476418f72bc955f8a88820bcaade9f6bf2766dd56f5a4be844942a1d",
+  "bundleHash": "226124f00c4c22ea0938df190d1945b4f9b4927b0b9598777c0a7e2a9c7e2cb4",
+  "captures": [
+    {
+      "id": "chrome-blob-gradient-sky",
+      "sha256": "e73343b543c86d1a065866a90abf23d7dd24615284ee1c8902121ad7ec47d9f9"
+    },
+    {
+      "id": "holographic-gas-midnight",
+      "sha256": "74869c783026f0393376416793db88f3cc872e374bd4d9913fb5a967fa89c772"
+    },
+    {
+      "id": "clay-pill-softbox",
+      "sha256": "39a8ec01c7f8c6318cd5de35ae595769089220623dc513d2ca310eb32d4613d7"
+    },
+    {
+      "id": "ceramic-card-studio",
+      "sha256": "383a1d27d3edb4a9bbdafa615a15d92cc768e087df5c9634fa88fc64487851b6"
+    },
+    {
+      "id": "chrome-badge-studio",
+      "sha256": "3d99000d6c549c8a243ce142d0d0d5d18d68f8cc76dca9ad1d4690ee54b8422e"
+    },
+    {
+      "id": "frosted-notched-card-softbox",
+      "sha256": "114ca878febced5bdb8f6d7a84f63cd851cf546ac950a8ce7e12a490b487db85"
+    },
+    {
+      "id": "ice-blob-sunset",
+      "sha256": "2f995dbf204d412979e9d502453cb7f758614e12d8eba37787f0dccef83e135f"
+    },
+    {
+      "id": "obsidian-gem-midnight",
+      "sha256": "a8cebed180f5eb1a861cfba4f9d7af44ca7a5cb8062ff94e59831a257b191672"
+    },
+    {
+      "id": "toon-star-gradient-sky",
+      "sha256": "60e4978707b7b0d89aa20cf023e869f0f33da14b14bfdbcfad414289d1c71a5d"
+    },
+    {
+      "id": "gold-torus-softbox",
+      "sha256": "827f3ac8d01e7556e2a0a058e21341774834ab62fa7a009ca763a7ec9a0e0daa"
+    }
+  ]
+}
