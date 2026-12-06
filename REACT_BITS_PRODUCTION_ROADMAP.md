@@ -59,11 +59,12 @@ audit is in [Forma #50](https://github.com/Classiccottrell/forma/pull/50).
 The first F4 fix, Gas midpoint readability, is in
 [#51](https://github.com/Classiccottrell/forma/pull/51). F5's landing/card/mobile
 frames and editable foreground copy are in
-[#52](https://github.com/Classiccottrell/forma/pull/52). These are draft,
+[#52](https://github.com/Classiccottrell/forma/pull/52), including pause/replay
+and a reduced-motion still. These are draft,
 unmerged slices. F2's source-hash stale-capture gate is now in
 [#39](https://github.com/Classiccottrell/forma/pull/39); its visual review and
 principal shape/material preview coverage remain. F3 curated starters,
-the remaining F4 pairings, F5 pause/replay/snapshot/reduced-motion still,
+the remaining F4 pairings, F5 context snapshot,
 F6 lifecycle/export reliability, and F7 owner release review remain open.
 
 ## Delivery order
@@ -75,7 +76,7 @@ F6 lifecycle/export reliability, and F7 owner release review remain open.
 | F2 (in progress) | **Real preview assets.** [#39](https://github.com/Classiccottrell/forma/pull/39) has ten actual preset captures, a source/bundle/PNG hash manifest, and a failing build gate for stale images. Principal shape/material previews and visual acceptance of weak cards remain. | Picker thumbnails match what opens; each remains legible at its displayed size, including dark/light surroundings and a phone viewport. A source change cannot silently leave old images. |
 | F3 | **Curated scene families.** Build on the ten full-composition presets with purposeful Solid, Liquid and Gas starters, including the shared Whisper/Ink/Neon/Drift/Dense vocabulary where a paired Linefield scene uses it. Keep a small number of excellent examples rather than multiplying every axis. | Each starter differs in silhouette, material, environment, motion and foreground balance; choosing one is a complete, usable scene. Presets can be edited without stranded values. |
 | F4 (in progress) | **Finish pass, one visual family per PR.** [#51](https://github.com/Classiccottrell/forma/pull/51) delays Gas's visual spread through the midpoint, preserving Torus/Spring identity in a 12-frame browser capture. Other material/lighting/contact findings remain. | Side-by-side captures at hero, card and square export sizes show distinct material identity and no clipped object, dead reflection, detached shadow or unreadable gas. Owner accepts each family. |
-| F5 (in progress) | **Scene context preview.** [#52](https://github.com/Classiccottrell/forma/pull/52) adds landing, card and mobile frames with editable foreground copy and tone; browser captures verify the live canvas resizes on desktop and phone. Pause, replay, context snapshot and reduced-motion still remain. | A user can judge contrast, scale, safe space and motion around real content before export. Preview and embedded output agree at the same time/state. |
+| F5 (in progress) | **Scene context preview.** [#52](https://github.com/Classiccottrell/forma/pull/52) adds landing, card and mobile frames with editable foreground copy and tone, pause/replay, and a reduced-motion still. Browser captures verify canvas resize and phone layout. Context snapshot export remains. | A user can judge contrast, scale, safe space and motion around real content before export. Preview and embedded output agree at the same time/state. |
 | F6 | **Lifecycle and export reliability.** Finish the open `BRIEF.md` H2/H3 work: cancellation and disposal ownership, versioned composition migrations, context-loss and repeated-mount browser tests, and high-DPI/export failure checks. Add a user-facing WebGL fallback state. | No leaked renderer/texture on repeated swaps; malformed or old compositions get a stable recovery path; PNG/standalone HTML/hosted embed survive failure and render as promised. |
 | F7 | **Release review.** Run real-device desktop/phone GPU checks, accessibility and keyboard sweep, performance/size measurement, and owner review of the full scene contact sheet. | Documented release results and owner visual acceptance; then the existing V2 release gate can close. |
 
