@@ -63,6 +63,33 @@ try {
   await page.waitForTimeout(700);
   const replayed = await cameraPosition();
   if (!replayed || JSON.stringify(replayed) === JSON.stringify(pausedAfter)) throw new Error('replay did not restart motion');
+  await page.locator('.context-copy-editor summary').click();
+  const [snapshot] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save preview' }).click(),
+  ]);
+  const snapshotPath = resolve(out, 'snapshot-mobile.png');
+  if (snapshot.suggestedFilename() !== 'forma-mobile-preview.png') throw new Error('snapshot filename does not identify the context');
+  await snapshot.saveAs(snapshotPath);
+  const bytes = await import('node:fs/promises').then(({ readFile }) => readFile(snapshotPath));
+  if (bytes.readUInt32BE(16) !== 348 || bytes.readUInt32BE(20) !== 648) throw new Error('snapshot dimensions do not match the mobile canvas');
+  const snapshotCoverage = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = data;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const copy = ctx.getImageData(24, 420, 230, 180).data;
+    let darkPixels = 0;
+    for (let i = 0; i < copy.length; i += 4) {
+      if (copy[i] < 40 && copy[i + 1] < 40 && copy[i + 2] < 40 && copy[i + 3] === 255) darkPixels++;
+    }
+    return darkPixels;
+  }, `data:image/png;base64,${bytes.toString('base64')}`);
+  if (snapshotCoverage < 300) throw new Error('snapshot did not include the dark foreground copy');
   await page.getByTestId('pause-motion').click();
   await page.getByTestId('reset-composition').click();
   await page.getByTestId('pause-motion').getByText('Pause motion').waitFor();

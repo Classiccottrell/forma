@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FormaScene, FrameScheduler } from 'forma';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { download } from '../download';
 
 export interface ViewportProps {
   hostRef: React.RefObject<HTMLDivElement>;
@@ -43,6 +44,8 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
   const [spinSpeed, setSpinSpeed] = useState(2.2);
   const [localPresentation, setLocalPresentation] = useState(DEFAULT_PRESENTATION);
+  const [snapshotPending, setSnapshotPending] = useState(false);
+  const [snapshotStatus, setSnapshotStatus] = useState('');
   const activePresentation = presentation ?? localPresentation;
   const wasAutoSpinning = useRef(false);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -132,6 +135,23 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     else setLocalPresentation((current) => ({ ...current, ...patch }));
   }
 
+  async function savePreview(): Promise<void> {
+    const host = hostRef.current;
+    if (!scene || !host || snapshotPending) return;
+    setSnapshotPending(true);
+    setSnapshotStatus('');
+    try {
+      const { contextSnapshot } = await import('../contextSnapshot');
+      const blob = await contextSnapshot(scene, host, activePresentation.backdrop);
+      download(blob, `forma-${previewMode}-preview.png`);
+      setSnapshotStatus('Preview PNG saved.');
+    } catch (error) {
+      setSnapshotStatus(`Could not save preview. ${(error as Error).message}`);
+    } finally {
+      setSnapshotPending(false);
+    }
+  }
+
   return (
     <>
       <div className={`preview-frame preview-frame-${previewMode}`} data-testid="preview-frame" data-preview-mode={previewMode}>
@@ -201,6 +221,12 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
         >
           Reset view
         </button>
+        {previewMode !== 'object' && (
+          <button type="button" className="btn" onClick={savePreview} disabled={!scene || contextLost || snapshotPending}>
+            {snapshotPending ? 'Saving…' : 'Save preview'}
+          </button>
+        )}
+        <span className="snapshot-status" role="status">{snapshotStatus}</span>
       </div>
     </>
   );

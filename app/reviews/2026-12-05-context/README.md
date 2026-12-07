@@ -16,6 +16,12 @@ changing context resumes motion so the new state can be inspected. When the
 system requests reduced motion, the preview stays still and replay is disabled;
 the [reduced-motion capture](reduced-motion.png) records this phone state. The
 browser verifier checks these transitions and that the phone toolbelt stays
-below the preview frame. Context snapshot export remains in the F5 roadmap.
+below the preview frame. **Save preview** downloads the live view with the
+sample copy as a PNG at the canvas resolution. The
+[downloaded mobile preview](snapshot-mobile.png) shows the edited headline
+and dark text. A transparent backdrop exports as alpha, while the editor
+shows the checkerboard. The layout and canvas are captured together. Text
+shadows and the frame's decorative border remain editor styling.
+
 Owner visual review should check several object sizes and backdrops on a real
 GPU and phone.
