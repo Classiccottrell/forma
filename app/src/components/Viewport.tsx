@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { FormaScene, FrameScheduler } from 'forma';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { download } from '../download';
 
 export interface ViewportProps {
   hostRef: React.RefObject<HTMLDivElement>;
@@ -15,6 +16,11 @@ export interface ViewportProps {
   defaultAutoSpin?: boolean;
   /** Auto-spin as degrees per second around the object (0 while off), for exports. */
   onSpinChange?: (degreesPerSecond: number) => void;
+  previewMode?: 'object' | 'landing' | 'card' | 'mobile';
+  previewCopy?: { eyebrow: string; headline: string; body: string; tone: 'light' | 'dark' };
+  motionPaused?: boolean;
+  onMotionPauseChange?: (paused: boolean) => void;
+  onReplayMotion?: () => void;
 }
 
 export interface PresentationState {
@@ -33,11 +39,13 @@ export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, el
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
  * toggle state (roadmap §6). */
-export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange }: ViewportProps) {
+export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
   const reducedMotion = useReducedMotion();
   const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
   const [spinSpeed, setSpinSpeed] = useState(2.2);
   const [localPresentation, setLocalPresentation] = useState(DEFAULT_PRESENTATION);
+  const [snapshotPending, setSnapshotPending] = useState(false);
+  const [snapshotStatus, setSnapshotStatus] = useState('');
   const activePresentation = presentation ?? localPresentation;
   const wasAutoSpinning = useRef(false);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -127,11 +135,42 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     else setLocalPresentation((current) => ({ ...current, ...patch }));
   }
 
+  async function savePreview(): Promise<void> {
+    const host = hostRef.current;
+    if (!scene || !host || snapshotPending) return;
+    setSnapshotPending(true);
+    setSnapshotStatus('');
+    try {
+      const { contextSnapshot } = await import('../contextSnapshot');
+      const blob = await contextSnapshot(scene, host, activePresentation.backdrop);
+      download(blob, `forma-${previewMode}-preview.png`);
+      setSnapshotStatus('Preview PNG saved.');
+    } catch (error) {
+      setSnapshotStatus(`Could not save preview. ${(error as Error).message}`);
+    } finally {
+      setSnapshotPending(false);
+    }
+  }
+
   return (
     <>
-      <div ref={hostRef} className="viewport-host" data-testid="viewport-host" />
+      <div className={`preview-frame preview-frame-${previewMode}`} data-testid="preview-frame" data-preview-mode={previewMode}>
+        <div ref={hostRef} className="viewport-host" data-testid="viewport-host" />
+        {previewMode !== 'object' && previewCopy && (
+          <div className={`preview-foreground preview-foreground-${previewCopy.tone}`} aria-label="Sample page content">
+            <span className="preview-eyebrow">{previewCopy.eyebrow}</span>
+            <h2>{previewCopy.headline}</h2>
+            <p>{previewCopy.body}</p>
+            <span className="preview-cta" aria-hidden="true">Explore collection <span>↗</span></span>
+          </div>
+        )}
+      </div>
       {contextLost && <div className="viewport-fallback" role="status">Renderer recovering…</div>}
       <div className="toolbelt">
+        <button type="button" className="btn" onClick={() => onMotionPauseChange?.(!motionPaused)} disabled={!scheduler || reducedMotion} data-testid="pause-motion">
+          {reducedMotion ? 'Still preview' : motionPaused ? 'Resume motion' : 'Pause motion'}
+        </button>
+        <button type="button" className="btn" onClick={onReplayMotion} disabled={!scheduler || reducedMotion} data-testid="replay-motion">Replay motion</button>
         <button
           type="button"
           className={`btn${autoSpin ? ' toggle-on' : ''}`}
@@ -182,6 +221,12 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
         >
           Reset view
         </button>
+        {previewMode !== 'object' && (
+          <button type="button" className="btn" onClick={savePreview} disabled={!scene || contextLost || snapshotPending}>
+            {snapshotPending ? 'Saving…' : 'Save preview'}
+          </button>
+        )}
+        <span className="snapshot-status" role="status">{snapshotStatus}</span>
       </div>
     </>
   );

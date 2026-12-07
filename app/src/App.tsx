@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Composition, FormaScene, ParamValue } from 'forma';
 import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry } from 'forma';
-import { useFormaRuntime, defaultComposition } from './hooks/useFormaRuntime';
+import { useFormaRuntime, defaultComposition, ensureContentRegistered } from './hooks/useFormaRuntime';
 import { DEFAULT_PRESENTATION, Viewport, type PresentationState } from './components/Viewport';
 import { ControlPanel, orderByStage } from './components/ControlPanel';
 import { SurpriseMeButton } from './components/SurpriseMeButton';
 import { OnboardingHint } from './components/OnboardingHint';
 import { presentationFromView, readSceneLink } from './sceneLink';
+import { useReducedMotion } from './hooks/useReducedMotion';
 
 /** The editor frames the object with room around it, so dispersed matter (gas, the
  * liquid puddle) stays in view. Module-level: the runtime reads it once at mount. */
@@ -15,6 +16,8 @@ const EDITOR_RUNTIME_OPTIONS = { framing: {} };
 /** A scene link (#scene=…) opens that exact scene. Read once at load, outside React (a
  * StrictMode double render would otherwise see the hash already cleared), then cleared so
  * a reload or a later copy of the URL doesn't carry a stale scene. */
+// Content registers lazily; a link names registry ids, so register before decoding it.
+if (typeof window !== 'undefined') ensureContentRegistered();
 const SHARED_SCENE = typeof window !== 'undefined' ? readSceneLink(window.location.hash) : null;
 if (SHARED_SCENE) history.replaceState(null, '', window.location.pathname + window.location.search);
 
@@ -31,7 +34,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const shared = SHARED_SCENE;
-  const { runtime, scene, scheduler, apply: applyRaw, current, contextLost } = useFormaRuntime(hostRef, shared?.composition, EDITOR_RUNTIME_OPTIONS);
+  const { runtime, scene, scheduler, apply: applyRaw, current, contextLost, rendererUnavailable, retryRenderer } =
+    useFormaRuntime(hostRef, shared?.composition, EDITOR_RUNTIME_OPTIONS);
   const [spin, setSpin] = useState(0);
   const topbarRef = useRef<HTMLDivElement>(null);
 
@@ -44,26 +48,84 @@ export default function App() {
   }
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 640);
   const [presentation, setPresentation] = useState<PresentationState>(() => (shared ? presentationFromView(shared.view, DEFAULT_PRESENTATION) : DEFAULT_PRESENTATION));
+  const [previewMode, setPreviewMode] = useState<'object' | 'landing' | 'card' | 'mobile'>('object');
+  const [previewCopy, setPreviewCopy] = useState({ eyebrow: 'A DIFFERENT PERSPECTIVE', headline: 'Shape the feeling of a page.', body: 'An object with room for your story.', tone: 'light' as 'light' | 'dark' });
+  const reducedMotion = useReducedMotion();
+  const [motionPaused, setMotionPaused] = useState(reducedMotion);
   const historyRef = useRef<{ past: Composition[]; future: Composition[] }>({ past: [], future: [] });
+
+  useEffect(() => {
+    if (!scheduler) return;
+    if (motionPaused || reducedMotion) {
+      scheduler.stop();
+      if (reducedMotion && scene && runtime) {
+        // Stopping before the first animation frame can leave the WebGL buffer
+        // empty. Render a fixed-time still now, then once more after async
+        // environment assets have had a chance to resolve.
+        runtime.update(0, 0);
+        scene.render();
+        const refresh = window.setTimeout(() => { runtime.update(0, 0); scene.render(); }, 750);
+        return () => window.clearTimeout(refresh);
+      }
+    } else scheduler.start();
+  }, [scheduler, motionPaused, reducedMotion, scene, runtime, current, previewMode]);
+
+  // An edit needs a render even if a user paused to inspect a frame.
+  useEffect(() => { setMotionPaused(reducedMotion); }, [current, reducedMotion]);
+
+  function replayMotion(): void {
+    if (!scheduler || reducedMotion) return;
+    scheduler.stop();
+    scheduler.start(); // resets the elapsed clock that drives scene motion
+    setMotionPaused(false);
+  }
 
   // The contact shadow is rendered under the object by the runtime; Presentation drives it.
   useEffect(() => {
     runtime?.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
   }, [runtime, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
 
-  // Frame the object in the part of the viewport the top bar and panel leave visible.
+  // Reserve a copy area in each preview, and keep the object clear of the
+  // editor chrome in Object view.
   useEffect(() => {
-    if (!scene) return;
+    const host = hostRef.current;
+    if (!scene || !host) return;
+    let redraw = 0;
     const measure = () => {
-      const panel = document.getElementById('forma-control-panel');
-      const right = collapsed || !panel ? 0 : panel.offsetWidth;
-      const top = topbarRef.current?.offsetHeight ?? 0;
-      scene.setFramingInsets({ top, right });
+      if (previewMode !== 'object') {
+        if (previewMode === 'landing' && host.clientWidth >= 620) {
+          scene.setFramingInsets({ left: host.clientWidth * 0.34 });
+        } else {
+          scene.setFramingInsets({ bottom: host.clientHeight * 0.24 });
+        }
+      } else {
+        const panel = document.getElementById('forma-control-panel');
+        const right = collapsed || !panel ? 0 : panel.offsetWidth;
+        const top = topbarRef.current?.offsetHeight ?? 0;
+        scene.setFramingInsets({ top, right });
+      }
+
+      // The renderer's resize observer clears the drawing buffer. When
+      // motion is stopped, repaint after that resize has taken effect.
+      cancelAnimationFrame(redraw);
+      if (!scheduler?.isRunning) {
+        redraw = requestAnimationFrame(() => {
+          if (scene.contextLost || scheduler?.isRunning) return;
+          if (reducedMotion) runtime?.update(0, 0);
+          scene.render();
+        });
+      }
     };
     measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [scene, collapsed, presentation.fov, presentation.zoom]);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      cancelAnimationFrame(redraw);
+    };
+  }, [scene, scheduler, runtime, reducedMotion, collapsed, previewMode, presentation.fov, presentation.zoom]);
 
   function applyTracked(patch: Partial<Composition>): void {
     historyRef.current.past.push(current);
@@ -75,14 +137,14 @@ export default function App() {
     const previous = historyRef.current.past.pop();
     if (!previous) return;
     historyRef.current.future.unshift(current);
-    apply(previous);
+    applyScene(previous);
   }
 
   function redo(): void {
     const next = historyRef.current.future.shift();
     if (!next) return;
     historyRef.current.past.push(current);
-    apply(next);
+    applyScene(next);
   }
 
   // `H` toggles the control panel. No modifiers (Cmd/Ctrl+H would hide the browser
@@ -135,12 +197,16 @@ export default function App() {
     applyTracked({ effectIds, effectParams });
   }
 
-  function applyComposition(composition: Composition) {
-    applyTracked(composition);
+  function applyScene(composition: Composition): void {
+    // A full scene replaces optional layers too. A preset with no matter,
+    // for example, must clear the cursor and particles from the prior scene.
+    apply({ textureId: 'none', textureParams: {}, matter: undefined, atmosphere: undefined, ...composition });
   }
 
-  function importComposition(composition: Composition) {
-    applyTracked(composition);
+  function applyComposition(composition: Composition): void {
+    historyRef.current.past.push(current);
+    historyRef.current.future = [];
+    applyScene(composition);
   }
 
   function onEffectParamChange(id: string, key: string, value: ParamValue) {
@@ -153,7 +219,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell" data-environment={current.environmentId} data-backdrop={presentation.backdrop}>
+    <div className="app-shell" data-environment={current.environmentId} data-backdrop={presentation.backdrop} data-panel-collapsed={collapsed}>
       <a className="skip-link" href="#forma-control-panel" onClick={() => setCollapsed(false)}>Skip to editor controls</a>
 
       {/* The top bar comes first in the document so keyboard users reach the editor's
@@ -188,8 +254,35 @@ export default function App() {
       </header>
 
       <main className="viewport-region" aria-label="Preview">
-        <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation} onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))} onSpinChange={setSpin} />
-        <OnboardingHint />
+        <div className="context-toolbar" aria-label="Preview context">
+          <label htmlFor="preview-context">View as</label>
+          <select id="preview-context" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); setMotionPaused(reducedMotion); }}>
+            <option value="object">Object</option>
+            <option value="landing">Landing page</option>
+            <option value="card">Card</option>
+            <option value="mobile">Mobile page</option>
+          </select>
+          {previewMode !== 'object' && <details className="context-copy-editor">
+            <summary>Edit sample copy</summary>
+            <div className="context-copy-fields">
+              <label>Eyebrow<input value={previewCopy.eyebrow} maxLength={50} onChange={(event) => setPreviewCopy((current) => ({ ...current, eyebrow: event.target.value }))} /></label>
+              <label>Headline<input value={previewCopy.headline} maxLength={90} onChange={(event) => setPreviewCopy((current) => ({ ...current, headline: event.target.value }))} /></label>
+              <label>Body<input value={previewCopy.body} maxLength={140} onChange={(event) => setPreviewCopy((current) => ({ ...current, body: event.target.value }))} /></label>
+              <label>Text color<select value={previewCopy.tone} onChange={(event) => setPreviewCopy((current) => ({ ...current, tone: event.target.value as 'light' | 'dark' }))}><option value="light">Light</option><option value="dark">Dark</option></select></label>
+              <p>Sample copy is for contrast checking. The exported object stays yours to place.</p>
+            </div>
+          </details>}
+        </div>
+        <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation} onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))} onSpinChange={setSpin} previewMode={previewMode} previewCopy={previewCopy} motionPaused={motionPaused} onMotionPauseChange={setMotionPaused} onReplayMotion={replayMotion} />
+        {rendererUnavailable && (
+          <div className="viewport-fallback">
+            <div className="renderer-message">
+              <p role="status">Forma needs WebGL 2 for the live preview. Enable graphics acceleration or try another browser.</p>
+              <button type="button" className="btn" onClick={retryRenderer}>Retry preview</button>
+            </div>
+          </div>
+        )}
+        {previewMode === 'object' && !rendererUnavailable && <OnboardingHint />}
       </main>
 
       <ControlPanel
@@ -201,7 +294,7 @@ export default function App() {
         onEffectStageSelect={onEffectStageSelect}
         onEffectParamChange={onEffectParamChange}
         onApplyComposition={applyComposition}
-        onImportComposition={importComposition}
+        onImportComposition={applyComposition}
         presentation={presentation}
         onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))}
         onMatterChange={(matter) => applyTracked({ matter })}

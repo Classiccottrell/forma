@@ -4,6 +4,7 @@ import { composedScenes, LINEFIELD_PIECES, type LinefieldPiece } from 'forma/con
 import type { PresentationState } from './Viewport';
 import { currentView, sceneLink } from '../sceneLink';
 import { EDITOR_PATH } from '../base';
+import { download } from '../download';
 
 export interface ExportPanelProps {
   scene: FormaScene | null;
@@ -31,15 +32,6 @@ function hosted(): Pick<EmbedOptions, 'libraryUrl' | 'assetBase'> {
 /** Where linefield's baked pieces are published. A composed scene is built on one. */
 const LINEFIELD_DOWNLOADS = (import.meta.env.VITE_LINEFIELD_DOWNLOADS as string | undefined) ?? 'https://classiccottrell.github.io/linefield/downloads/';
 const PIECES = Object.entries(LINEFIELD_PIECES) as [LinefieldPiece, (typeof LINEFIELD_PIECES)[LinefieldPiece]][];
-
-function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -198,6 +190,10 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
       setStatus({ text: `Exported a ${w}×${h} PNG${w < width * scale || h < pngHeight * scale ? ` (capped at ${maxSide} px, this device's limit)` : ''}.` });
     } catch (err) {
       setStatus({ text: `Export failed: ${(err as Error).message}`, error: true });
+    } finally {
+      // Resizing the drawing buffer clears it. A paused editor still needs
+      // one frame after export to show its restored preview.
+      scene.render();
     }
   }
 
