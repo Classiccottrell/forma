@@ -21,6 +21,17 @@ by the gallery, with the stale-capture gate enabled. The
 [context review](../2026-12-05-context/README.md) shows the desktop,
 phone, reduced-motion and saved PNG output for the context feature.
 
+## Verification
+
+- Library and app production builds passed, including the preset image
+  freshness check. All 173 library tests passed.
+- Chrome SwiftShader at device pixel ratio 2 downloaded PNGs at the
+  requested 1×, 2× and 4× sizes. The live canvas recovered from an injected
+  encoding failure.
+- The browser verified full scene replacement, undo and redo. Simulated
+  WebGL loss restored a single canvas twice, and the Retry preview action
+  recovered from an unavailable renderer.
+
 The Liquid reflections from [Forma #43](https://github.com/Classiccottrell/forma/pull/43)
 depend on [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4).
 Continue the material review once that dependency is available. Review
