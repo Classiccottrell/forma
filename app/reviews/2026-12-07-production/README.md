@@ -35,9 +35,11 @@ phone, reduced-motion and saved PNG output for the context feature.
   Forma object and Linefield background joined the shared current from a
   downloaded file and published the object, flow, palette and pointer.
 
-The Liquid reflections from [Forma #43](https://github.com/Classiccottrell/forma/pull/43)
-depend on [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4).
-Continue the material review once that dependency is available. Review
-Ceramic UI Card, Frosted Notched Card and Obsidian Gem first, then
-recapture after any material or camera changes. Real GPU and phone
+The combined branch includes the Liquid reflections from
+[Forma #43](https://github.com/Classiccottrell/forma/pull/43) with
+[cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4).
+Try Copper Melt, then switch its material between Chrome, Glass and Ceramic.
+Change the environment and Disperse to check that reflections, transmission
+and the opaque body remain distinct while it melts. Ceramic UI Card, Frosted
+Notched Card and Obsidian Gem still need visual review. Real GPU and phone
 acceptance remain open.

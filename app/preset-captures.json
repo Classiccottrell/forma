@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "sourceHash": "5af006e192de4078ec895e42e8c3aee7f8e572fa0186422e7b505eeba951511a",
-  "bundleHash": "2fac63332c63fa5f5c0fd61163e5f3f4f4c7777768689926fed2680f9bd816b0",
+  "sourceHash": "ea1cd5057e4ade2c10589ef88a8a6a1b41ef1c5759f32fd51cb3e686497b81e9",
+  "bundleHash": "8abe639126cfe28331bb9ddc36ccc8120bcbcb14cb6cfc2208d54bf9ac922d44",
   "captures": [
     {
       "id": "chrome-blob-gradient-sky",
@@ -13,7 +13,7 @@
     },
     {
       "id": "liquid-copper-softbox",
-      "sha256": "0bba1760b4ed4ca26eab9377849e2c6074710c09923e4e690ad7d6a4aa2b8864"
+      "sha256": "3f05536756274b03bf8942e8068cc1e50dc74c78f9a234a0fbbd96f3cee98037"
     },
     {
       "id": "clay-pill-softbox",

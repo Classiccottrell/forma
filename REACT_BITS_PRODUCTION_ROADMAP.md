@@ -41,32 +41,32 @@ committed and vendored `funnel.html` files have the same SHA-256; a vendored
 Forma app build succeeded; and `app/e2e/verify-composed.mjs` passed 10/10,
 including an offline file with both members, flow, palette and pointer.
 
-## Current integration and review queue (2026-12-05)
+## Integration and review queue (2026-12-07)
 
-The newer Forma PRs are proposed work, not shipped main. Merge order and
-visual acceptance matter more than the PR number. Track each against the
-acceptance evidence below.
+[Production review #54](https://github.com/Classiccottrell/forma/pull/54)
+is the combined landing branch for the reviewed features and their audit.
+The separate material and editor experiments still need their own review.
 
 | Priority | Work already proposed | Decision or remaining evidence |
 | --- | --- | --- |
-| 1 | [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4) and [Forma #43](https://github.com/Classiccottrell/forma/pull/43), liquid reflection/material finish | Review the material frames and land cc-webgl first; #43 calls its new FluidPass API. Re-run Forma's build and composed export on the resulting integration branch. |
-| 2 | [#39](https://github.com/Classiccottrell/forma/pull/39) real preset captures; [#40](https://github.com/Classiccottrell/forma/pull/40) neutral tone mapping; [#44](https://github.com/Classiccottrell/forma/pull/44) HDRI choices; [#46](https://github.com/Classiccottrell/forma/pull/46) glass; [#48](https://github.com/Classiccottrell/forma/pull/48) Soft Blob; [#49](https://github.com/Classiccottrell/forma/pull/49) fill and shadow | Compare the same scenes at picker, card and hero sizes after combining changes. Choose environments by eye, check glass transparency and shadow contact on a real GPU, and recapture thumbnails only after the accepted look stabilizes. These branches can conflict visually even when Git reports a clean merge. |
-| 3 | [#45](https://github.com/Classiccottrell/forma/pull/45) scene links and [#47](https://github.com/Classiccottrell/forma/pull/47) editor presence | Test deep links from a cold load and back/forward navigation. Check intro, hover, focus, touch, reduced motion and replay against the final scene renderer. |
+| 1 | [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4) and [Forma #43](https://github.com/Classiccottrell/forma/pull/43), liquid reflection and material finish | cc-webgl landed first. #54 includes the Forma changes and refreshed preset images. Check metals, glass and opaque liquid on a real GPU. |
+| 2 | [#40](https://github.com/Classiccottrell/forma/pull/40) neutral tone mapping, [#44](https://github.com/Classiccottrell/forma/pull/44) HDRI choices, [#49](https://github.com/Classiccottrell/forma/pull/49) fill and shadow | Compare the same scenes at picker, card and hero sizes. Check glass transparency and shadow contact on a real GPU, then recapture preset thumbnails for any renderer changes. |
+| 3 | [#47](https://github.com/Classiccottrell/forma/pull/47) editor presence | Check intro, hover, focus, touch, reduced motion and replay against the combined renderer. |
 | 4 | [#41](https://github.com/Classiccottrell/forma/pull/41) per-route budgets and [#42](https://github.com/Classiccottrell/forma/pull/42) unused images | Integrate after final assets are chosen; measure each route and verify no removed image is needed by an export or linked scene. #42's PR asks for owner approval before its deletion is merged. |
 
 **Current execution status (2026-12-07).** The combined
 [production review #54](https://github.com/Classiccottrell/forma/pull/54)
 brings together current preset renders, Solid/Liquid/Gas starters, the Gas
 and glass improvements, the context preview and PNG snapshots, and WebGL
-recovery. It includes the [PNG size and restoration fix #53](https://github.com/Classiccottrell/forma/pull/53).
+recovery. It includes the [PNG size and restoration fix #53](https://github.com/Classiccottrell/forma/pull/53)
+and the [Liquid reflection and material pass #43](https://github.com/Classiccottrell/forma/pull/43).
 F1's 30-shape and 42-frame material
 audit is in [Forma #50](https://github.com/Classiccottrell/forma/pull/50).
 The first F4 fix, Gas midpoint readability, is in
 [#51](https://github.com/Classiccottrell/forma/pull/51). F5's landing/card/mobile
 frames and editable foreground copy are in
 [#52](https://github.com/Classiccottrell/forma/pull/52), including pause/replay
-and a reduced-motion still and snapshot export. These are draft,
-unmerged slices. F2's source-hash stale-capture gate is now in
+and a reduced-motion still and snapshot export. F2's source-hash stale-capture gate is in
 [#39](https://github.com/Classiccottrell/forma/pull/39); its visual review and
 principal shape/material preview coverage remain. The remaining material
 and lighting pairings, lifecycle and migration work, and owner release
@@ -78,11 +78,11 @@ review remain open.
 | --- | --- | --- |
 | F0 ✓ | **Linefield scene contract verified 2026-12-05.** `funnel` is published; its public, committed and vendored bakes match byte for byte. | Vendored app build passed. The downloaded standalone page worked offline with both layers, current flow/palette/pointer, and the `Into the Well` preview; 10/10 composed browser checks passed. |
 | F1 ✓ | **Art-direction audit before more content.** [#50](https://github.com/Classiccottrell/forma/pull/50) captures all 30 shapes and 42 representative material/matter combinations, with ranked findings and reproducible browser scripts. | The reviewed sheets identify Gas shape loss, Liquid material loss, weak material/environment pairings, ambiguous picker silhouettes and inconsistent contact. Owner visual acceptance is still needed for the follow-up fixes. |
-| F2 (in progress) | **Real preview assets.** [#39](https://github.com/Classiccottrell/forma/pull/39) has ten actual preset captures, a source/bundle/PNG hash manifest, and a failing build gate for stale images. Principal shape/material previews and visual acceptance of weak cards remain. | Picker thumbnails match what opens; each remains legible at its displayed size, including dark/light surroundings and a phone viewport. A source change cannot silently leave old images. |
+| F2 (in progress) | **Real preview assets.** [#54](https://github.com/Classiccottrell/forma/pull/54) ships eleven preset captures and the stale capture check from [#39](https://github.com/Classiccottrell/forma/pull/39). Principal shape/material previews and visual acceptance of weak cards remain. | Picker thumbnails match what opens; each remains legible at its displayed size, including dark/light surroundings and a phone viewport. A source change cannot silently leave old images. |
 | F3 (in review) | **Curated scene families.** [#54](https://github.com/Classiccottrell/forma/pull/54) adds Copper Melt to cover Liquid alongside Solid and Gas, and restores the exact optional layers on scene changes. Paired scenes can still benefit from Linefield's shared preset vocabulary. | Each starter differs in silhouette, material, environment, motion and foreground balance. Presets can be edited without stranded values. |
 | F4 (in progress) | **Finish pass, one visual family per PR.** [#51](https://github.com/Classiccottrell/forma/pull/51) delays Gas's visual spread through the midpoint, preserving Torus/Spring identity in a 12-frame browser capture. Other material/lighting/contact findings remain. | Side-by-side captures at hero, card and square export sizes show distinct material identity and no clipped object, dead reflection, detached shadow or unreadable gas. Owner accepts each family. |
 | F5 (in review) | **Scene context preview.** [#52](https://github.com/Classiccottrell/forma/pull/52) adds landing, card and mobile frames with editable copy and tone, pause/replay, a reduced-motion still and downloadable context PNGs. Browser captures verify canvas resize, phone layout and the exported PNG. | A user can judge contrast, scale, safe space and motion around real content before export. Preview and embedded output agree at the same time/state. |
-| F6 | **Lifecycle and export reliability.** Finish the open `BRIEF.md` H2/H3 work: cancellation and disposal ownership, versioned composition migrations, context-loss and repeated-mount browser tests, and high-DPI/export failure checks. Add a user-facing WebGL fallback state. | No leaked renderer/texture on repeated swaps; malformed or old compositions get a stable recovery path; PNG/standalone HTML/hosted embed survive failure and render as promised. |
+| F6 (in progress) | **Lifecycle and export reliability.** [#54](https://github.com/Classiccottrell/forma/pull/54) adds a WebGL fallback with retry and verifies context loss, high-DPI output and PNG failure recovery. Cancellation, disposal ownership and versioned composition migrations remain. | No leaked renderer/texture on repeated swaps; malformed or old compositions get a stable recovery path; PNG/standalone HTML/hosted embed survive failure and render as promised. |
 | F7 | **Release review.** Run real-device desktop/phone GPU checks, accessibility and keyboard sweep, performance/size measurement, and owner review of the full scene contact sheet. | Documented release results and owner visual acceptance; then the existing V2 release gate can close. |
 
 **After release, if demand supports it:** deterministic loop/video export and a
