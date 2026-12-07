@@ -5,19 +5,23 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const origin = process.env.FORMA_DEV_ORIGIN ?? 'http://localhost:5186';
+const origin = process.env.FORMA_DEV_ORIGIN ?? 'http://localhost:5188';
 const out = resolve(app, 'reviews/2026-12-05-context');
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [
   '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
 ] });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce',
+  });
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto(`${origin}/editor`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('canvas', { timeout: 30_000 });
+  await page.waitForSelector('canvas', { state: 'attached', timeout: 45_000 });
   await page.getByTestId('panel-toggle').click();
   const captures = [];
   for (const mode of ['object', 'landing', 'card', 'mobile']) {
@@ -48,6 +52,7 @@ try {
   if (await page.locator('.preview-foreground h2').textContent() !== 'The space between things') throw new Error('foreground copy did not update');
   await page.getByLabel('Text color').selectOption('dark');
   if (!await page.locator('.preview-foreground-dark').count()) throw new Error('foreground tone did not update');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByTestId('auto-spin-toggle').click();
   await page.waitForTimeout(600);
   await page.getByTestId('pause-motion').click();
@@ -94,7 +99,7 @@ try {
   await page.getByTestId('reset-composition').click();
   await page.getByTestId('pause-motion').getByText('Pause motion').waitFor();
   await page.close();
-  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   phone.on('pageerror', (error) => errors.push(String(error)));
   await phone.goto(`${origin}/editor`, { waitUntil: 'domcontentloaded' });
   try {
@@ -120,7 +125,19 @@ try {
     }));
   });
   if (phoneLayout.some(({ top, bottom, frameBottom }) => top < frameBottom || bottom > 844)) throw new Error(`phone transport overlaps preview or viewport: ${JSON.stringify(phoneLayout)}`);
-  writeFileSync(resolve(out, 'phone.png'), await phone.screenshot());
+  const phoneScreenshot = await phone.screenshot();
+  const stillBackdrop = await phone.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const sample = document.createElement('canvas');
+    sample.width = sample.height = 1;
+    const ctx = sample.getContext('2d');
+    ctx.drawImage(image, 190, 140, 1, 1, 0, 0, 1, 1);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  }, `data:image/png;base64,${phoneScreenshot.toString('base64')}`);
+  if (stillBackdrop[2] < 170) throw new Error(`default WebGL backdrop is missing in the phone still: ${stillBackdrop}`);
+  writeFileSync(resolve(out, 'phone.png'), phoneScreenshot);
   await phone.close();
   const still = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   still.on('pageerror', (error) => errors.push(String(error)));

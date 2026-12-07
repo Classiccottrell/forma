@@ -94,6 +94,7 @@ body {
   margin: auto;
   border-radius: 26px !important;
 }
+.preview-frame-landing { container-type: inline-size; }
 .app-shell[data-panel-collapsed='true'] .preview-frame-mobile { width: min(350px, calc(100vw - 48px)); }
 .preview-foreground {
   position: absolute;
@@ -104,6 +105,7 @@ body {
   color: #f8f7f3;
   pointer-events: none;
   text-shadow: 0 2px 22px rgba(0,0,0,.36);
+  overflow-wrap: anywhere;
 }
 .preview-foreground-dark { color: #161a21; text-shadow: 0 2px 20px rgba(255,255,255,.55); }
 .preview-eyebrow { display: block; font: 10px var(--mono); letter-spacing: .18em; text-transform: uppercase; }
@@ -113,6 +115,10 @@ body {
 .preview-frame-card .preview-foreground, .preview-frame-mobile .preview-foreground { left: 8%; bottom: 8%; width: 84%; }
 .preview-frame-card .preview-foreground h2, .preview-frame-mobile .preview-foreground h2 { font-size: clamp(30px, 3vw, 42px); }
 .preview-frame-card .preview-foreground p { display: none; }
+@container (max-width: 619px) {
+  .preview-frame-landing .preview-foreground { left: 8%; bottom: 8%; width: 84%; }
+  .preview-frame-landing .preview-foreground h2 { font-size: clamp(30px, 7cqw, 42px); }
+}
 .context-toolbar {
   position: absolute;
   top: 72px;

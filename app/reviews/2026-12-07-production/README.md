@@ -31,6 +31,9 @@ phone, reduced-motion and saved PNG output for the context feature.
 - The browser verified full scene replacement, undo and redo. Simulated
   WebGL loss restored a single canvas twice, and the Retry preview action
   recovered from an unavailable renderer.
+- All ten offline composition checks passed on the production build. The
+  Forma object and Linefield background joined the shared current from a
+  downloaded file and published the object, flow, palette and pointer.
 
 The Liquid reflections from [Forma #43](https://github.com/Classiccottrell/forma/pull/43)
 depend on [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4).

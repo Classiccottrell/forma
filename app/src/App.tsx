@@ -85,19 +85,47 @@ export default function App() {
     runtime?.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
   }, [runtime, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
 
-  // Frame the object in the part of the viewport the top bar and panel leave visible.
+  // Reserve a copy area in each preview, and keep the object clear of the
+  // editor chrome in Object view.
   useEffect(() => {
-    if (!scene) return;
+    const host = hostRef.current;
+    if (!scene || !host) return;
+    let redraw = 0;
     const measure = () => {
-      const panel = document.getElementById('forma-control-panel');
-      const right = collapsed || !panel ? 0 : panel.offsetWidth;
-      const top = topbarRef.current?.offsetHeight ?? 0;
-      scene.setFramingInsets(previewMode === 'object' ? { top, right } : { top: 0, right: 0 });
+      if (previewMode !== 'object') {
+        if (previewMode === 'landing' && host.clientWidth >= 620) {
+          scene.setFramingInsets({ left: host.clientWidth * 0.34 });
+        } else {
+          scene.setFramingInsets({ bottom: host.clientHeight * 0.24 });
+        }
+      } else {
+        const panel = document.getElementById('forma-control-panel');
+        const right = collapsed || !panel ? 0 : panel.offsetWidth;
+        const top = topbarRef.current?.offsetHeight ?? 0;
+        scene.setFramingInsets({ top, right });
+      }
+
+      // The renderer's resize observer clears the drawing buffer. When
+      // motion is stopped, repaint after that resize has taken effect.
+      cancelAnimationFrame(redraw);
+      if (!scheduler?.isRunning) {
+        redraw = requestAnimationFrame(() => {
+          if (scene.contextLost || scheduler?.isRunning) return;
+          if (reducedMotion) runtime?.update(0, 0);
+          scene.render();
+        });
+      }
     };
     measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [scene, collapsed, previewMode, presentation.fov, presentation.zoom]);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      cancelAnimationFrame(redraw);
+    };
+  }, [scene, scheduler, runtime, reducedMotion, collapsed, previewMode, presentation.fov, presentation.zoom]);
 
   function applyTracked(patch: Partial<Composition>): void {
     historyRef.current.past.push(current);
