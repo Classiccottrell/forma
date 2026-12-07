@@ -10,12 +10,12 @@ PRs against these items before starting overlapping work.
 
 Source sample: [React Bits at `37f53df`](https://github.com/DavidHDev/react-bits/tree/37f53df7efb61238b0fea9ea8be74e3cce62b959),
 plus the live [Background Studio](https://reactbits.dev/tools/background-studio)
-and [Shape Magic](https://reactbits.dev/tools/shape-magic) descriptions. This is
-ten representative pieces and two tools, not a site-wide audit. The source
-sample follows the REA reverse-engineering skill's source-first method; its
-CLI could not run in this environment because Node 24.21.0 is below the CLI's
-24.22.1 requirement. The sample is more specific than looking at marketing
-pages alone:
+and [Shape Magic](https://reactbits.dev/tools/shape-magic). The review
+sample covers ten pieces in source, plus three live routes in Chromium.
+In the live pass, REA CLI 7.0.0 recorded screenshots, DOM and accessibility
+trees for Aurora, Shape Magic and Background Studio. See the
+[live research notes](https://github.com/Classiccottrell/forma/blob/codex/shape-quality-audit/app/reviews/2026-12-05-review.md)
+for the routes, observations and evidence IDs.
 
 | Sample | Source observation | Forma lesson |
 | --- | --- | --- |
