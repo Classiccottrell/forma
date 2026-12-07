@@ -34,7 +34,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const shared = SHARED_SCENE;
-  const { runtime, scene, scheduler, apply: applyRaw, current, contextLost } = useFormaRuntime(hostRef, shared?.composition, EDITOR_RUNTIME_OPTIONS);
+  const { runtime, scene, scheduler, apply: applyRaw, current, contextLost, rendererUnavailable, retryRenderer } =
+    useFormaRuntime(hostRef, shared?.composition, EDITOR_RUNTIME_OPTIONS);
   const [spin, setSpin] = useState(0);
   const topbarRef = useRef<HTMLDivElement>(null);
 
@@ -108,14 +109,14 @@ export default function App() {
     const previous = historyRef.current.past.pop();
     if (!previous) return;
     historyRef.current.future.unshift(current);
-    apply(previous);
+    applyScene(previous);
   }
 
   function redo(): void {
     const next = historyRef.current.future.shift();
     if (!next) return;
     historyRef.current.past.push(current);
-    apply(next);
+    applyScene(next);
   }
 
   // `H` toggles the control panel. No modifiers (Cmd/Ctrl+H would hide the browser
@@ -168,12 +169,16 @@ export default function App() {
     applyTracked({ effectIds, effectParams });
   }
 
-  function applyComposition(composition: Composition) {
-    applyTracked(composition);
+  function applyScene(composition: Composition): void {
+    // A full scene replaces optional layers too. A preset with no matter,
+    // for example, must clear the cursor and particles from the prior scene.
+    apply({ textureId: 'none', textureParams: {}, matter: undefined, atmosphere: undefined, ...composition });
   }
 
-  function importComposition(composition: Composition) {
-    applyTracked(composition);
+  function applyComposition(composition: Composition): void {
+    historyRef.current.past.push(current);
+    historyRef.current.future = [];
+    applyScene(composition);
   }
 
   function onEffectParamChange(id: string, key: string, value: ParamValue) {
@@ -241,7 +246,15 @@ export default function App() {
           </details>}
         </div>
         <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation} onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))} onSpinChange={setSpin} previewMode={previewMode} previewCopy={previewCopy} motionPaused={motionPaused} onMotionPauseChange={setMotionPaused} onReplayMotion={replayMotion} />
-        {previewMode === 'object' && <OnboardingHint />}
+        {rendererUnavailable && (
+          <div className="viewport-fallback">
+            <div className="renderer-message">
+              <p role="status">Forma needs WebGL 2 for the live preview. Enable graphics acceleration or try another browser.</p>
+              <button type="button" className="btn" onClick={retryRenderer}>Retry preview</button>
+            </div>
+          </div>
+        )}
+        {previewMode === 'object' && !rendererUnavailable && <OnboardingHint />}
       </main>
 
       <ControlPanel
@@ -253,7 +266,7 @@ export default function App() {
         onEffectStageSelect={onEffectStageSelect}
         onEffectParamChange={onEffectParamChange}
         onApplyComposition={applyComposition}
-        onImportComposition={importComposition}
+        onImportComposition={applyComposition}
         presentation={presentation}
         onPresentationChange={(patch) => setPresentation((current) => ({ ...current, ...patch }))}
         onMatterChange={(matter) => applyTracked({ matter })}

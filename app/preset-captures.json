@@ -1,15 +1,19 @@
 {
   "version": 1,
-  "sourceHash": "f044accd476418f72bc955f8a88820bcaade9f6bf2766dd56f5a4be844942a1d",
-  "bundleHash": "226124f00c4c22ea0938df190d1945b4f9b4927b0b9598777c0a7e2a9c7e2cb4",
+  "sourceHash": "5af006e192de4078ec895e42e8c3aee7f8e572fa0186422e7b505eeba951511a",
+  "bundleHash": "2fac63332c63fa5f5c0fd61163e5f3f4f4c7777768689926fed2680f9bd816b0",
   "captures": [
     {
       "id": "chrome-blob-gradient-sky",
-      "sha256": "e73343b543c86d1a065866a90abf23d7dd24615284ee1c8902121ad7ec47d9f9"
+      "sha256": "5a1663ab879a7487e7769e2ca69ef364760d479b9a2af263ff707547576f8bb7"
     },
     {
       "id": "holographic-gas-midnight",
-      "sha256": "74869c783026f0393376416793db88f3cc872e374bd4d9913fb5a967fa89c772"
+      "sha256": "b4b008ee42ca18966b838c53b7855ac7434b65136e1518e5fb9abf2ac87d3129"
+    },
+    {
+      "id": "liquid-copper-softbox",
+      "sha256": "0bba1760b4ed4ca26eab9377849e2c6074710c09923e4e690ad7d6a4aa2b8864"
     },
     {
       "id": "clay-pill-softbox",
@@ -29,7 +33,7 @@
     },
     {
       "id": "ice-blob-sunset",
-      "sha256": "2f995dbf204d412979e9d502453cb7f758614e12d8eba37787f0dccef83e135f"
+      "sha256": "0af056d561bf2d2979b2bca6932ffc135a056d444e77926e4d00912bd6105e19"
     },
     {
       "id": "obsidian-gem-midnight",

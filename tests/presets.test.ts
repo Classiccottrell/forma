@@ -9,8 +9,9 @@ ensureHarnessContentRegistered();
 describe('built-in presets', () => {
   const presets = builtInPresets();
 
-  it('ships exactly ten curated presets', () => {
-    expect(presets).toHaveLength(10);
+  it('offers a starting scene for each matter form', () => {
+    const forms = new Set(presets.map((preset) => preset.composition.matter?.form ?? 'solid'));
+    expect(forms).toEqual(new Set(['solid', 'liquid', 'gas']));
   });
 
   it('every preset id is unique', () => {

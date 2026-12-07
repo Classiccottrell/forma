@@ -47,6 +47,8 @@ export interface UseFormaRuntimeResult {
   apply(patch: Partial<Composition>): void;
   current: Composition;
   contextLost: boolean;
+  rendererUnavailable: boolean;
+  retryRenderer(): void;
 }
 
 /** Mounts one `FormaRuntime` + owned scene bootstrap into `hostRef.current` (mount
@@ -64,6 +66,7 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
   const [scheduler, setScheduler] = useState<FrameScheduler | null>(null);
   const schedulerRef = useRef<FrameScheduler | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [rendererUnavailable, setRendererUnavailable] = useState(false);
   const [sceneGeneration, setSceneGeneration] = useState(0);
   const runtimeRef = useRef<FormaRuntime | null>(null);
   const currentRef = useRef(current);
@@ -73,19 +76,26 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
     ensureContentRegistered();
     const el = hostRef.current;
     if (!el) return;
-    const formaScene = createFormaScene({
-      el,
-      cameraZ: 3.2,
-      framing: options.framing,
-      onContextLost: () => {
-        setContextLost(true);
-        schedulerRef.current?.stop();
-      },
-      onContextRestored: () => {
-        setContextLost(false);
-        setSceneGeneration((generation) => generation + 1);
-      },
-    });
+    let formaScene: FormaScene;
+    try {
+      formaScene = createFormaScene({
+        el,
+        cameraZ: 3.2,
+        framing: options.framing,
+        onContextLost: () => {
+          setContextLost(true);
+          schedulerRef.current?.stop();
+        },
+        onContextRestored: () => {
+          setContextLost(false);
+          setSceneGeneration((generation) => generation + 1);
+        },
+      });
+    } catch {
+      setRendererUnavailable(true);
+      return;
+    }
+    setRendererUnavailable(false);
     const textureBaseUrl = new URL('textures/', document.baseURI).href;
     const environmentBaseUrl = new URL('environments/', document.baseURI).href;
     const runtime = new FormaRuntime({ scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer, ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose, textureBaseUrl, environmentBaseUrl });
@@ -131,5 +141,9 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
     runtimeRef.current?.applyComposition(next);
   }
 
-  return { runtime: runtimeRef.current, scene, scheduler, apply, current, contextLost };
+  function retryRenderer(): void {
+    setSceneGeneration((generation) => generation + 1);
+  }
+
+  return { runtime: runtimeRef.current, scene, scheduler, apply, current, contextLost, rendererUnavailable, retryRenderer };
 }

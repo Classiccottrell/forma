@@ -70,6 +70,17 @@ const BUILT_IN_PRESET_SPECS: PresetSpec[] = [
     spec: { shapeId: 'soft-blob', materialId: 'holographic', environmentId: 'midnight', matter: { form: 'gas', motion: 'loop' } },
   },
   {
+    id: 'liquid-copper-softbox',
+    name: 'Copper Melt',
+    tags: ['matter', 'liquid', 'studio'],
+    spec: {
+      shapeId: 'torus',
+      materialId: 'copper',
+      environmentId: 'softbox',
+      matter: { form: 'liquid', disperse: 0.28, cursor: 'attract', strength: 0.55 },
+    },
+  },
+  {
     id: 'clay-pill-softbox',
     name: 'Soft Clay Pill',
     tags: ['ui', 'soft', 'studio'],

@@ -1,0 +1,29 @@
+# Forma production review
+
+Review the editor on `codex/production-review`. The branch combines
+the live context preview, real preset images, Gas readability, scene link
+loading, the glass material and Soft Blob passes, and the PNG export fix.
+Copper Melt is a Liquid starter alongside Holographic Gas and the Solid
+scenes. Selecting, importing or restoring a full scene also restores its
+optional layers.
+
+## Try the editor
+
+1. Open Presets and switch from Copper Melt to Chrome Blob. Undo and redo
+   the change. The Matter panel should follow each scene.
+2. Switch View as to Card or Mobile page, edit the copy, pause and save
+   the preview. The downloaded PNG includes the visible object and copy.
+3. In Export, choose a PNG size and scale. Check that the downloaded
+   file's pixel dimensions match the button label.
+
+The [preset contact sheet](presets.png) contains the 11 captures used
+by the gallery, with the stale-capture gate enabled. The
+[context review](../2026-12-05-context/README.md) shows the desktop,
+phone, reduced-motion and saved PNG output for the context feature.
+
+The Liquid reflections from [Forma #43](https://github.com/Classiccottrell/forma/pull/43)
+depend on [cc-webgl #4](https://github.com/Classiccottrell/cc-webgl/pull/4).
+Continue the material review once that dependency is available. Review
+Ceramic UI Card, Frosted Notched Card and Obsidian Gem first, then
+recapture after any material or camera changes. Real GPU and phone
+acceptance remain open.
