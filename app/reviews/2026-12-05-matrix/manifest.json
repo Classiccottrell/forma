@@ -1,0 +1,173 @@
+{
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "cases": [
+    {
+      "id": "soft-blob",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "soft-blob",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "soft-blob",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "soft-blob",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "soft-blob",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "soft-blob",
+      "label": "chrome · sky · gas"
+    },
+    {
+      "id": "knot",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "knot",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "knot",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "knot",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "knot",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "knot",
+      "label": "chrome · sky · gas"
+    },
+    {
+      "id": "vase",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "vase",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "vase",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "vase",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "vase",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "vase",
+      "label": "chrome · sky · gas"
+    },
+    {
+      "id": "card",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "card",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "card",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "card",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "card",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "card",
+      "label": "chrome · sky · gas"
+    },
+    {
+      "id": "torus",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "torus",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "torus",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "torus",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "torus",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "torus",
+      "label": "chrome · sky · gas"
+    },
+    {
+      "id": "gem",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "gem",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "gem",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "gem",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "gem",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "gem",
+      "label": "chrome · sky · gas"
+    },
+    {
+      "id": "spring",
+      "label": "ceramic · studio · solid"
+    },
+    {
+      "id": "spring",
+      "label": "chrome · studio · solid"
+    },
+    {
+      "id": "spring",
+      "label": "glass · softbox · solid"
+    },
+    {
+      "id": "spring",
+      "label": "chrome · sky · solid"
+    },
+    {
+      "id": "spring",
+      "label": "chrome · studio · liquid"
+    },
+    {
+      "id": "spring",
+      "label": "chrome · sky · gas"
+    }
+  ]
+}

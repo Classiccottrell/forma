@@ -156,6 +156,11 @@ Current content: 30 shapes / 21 materials / 8 textures / 10 environments / 9 eff
 
 ## V2 — Matter (current)
 
+The [React Bits production roadmap](REACT_BITS_PRODUCTION_ROADMAP.md) is a
+proposed, evidence-based quality and release backlog for both the current V2
+work and its next pass. It preserves this brief's owner acceptance gate and
+30-shape catalog decision.
+
 Six phases, in order. Each phase ships as its own PR(s) and ends with a live-site
 review in headless Chrome on SwiftShader (never the owner's Chrome on the iMac — see
 the GPU note in the agent memory) plus the owner's own look. A phase is done when the
@@ -520,6 +525,10 @@ visitor actually hits. Three steps, in order:
 
 - **Polish slice (in progress):** prioritize a small set of visibly distinct shapes,
   environments, materials, presets, and browser thumbnails before broad library expansion.
+  A 2026-12-05 [30-shape and 42-look baseline](app/reviews/2026-12-05-review.md)
+  found that Gas loses shape identity, Liquid loses material identity, and
+  several material/environment pairs wash out depth. Fix these in focused
+  reviewable changes before declaring the visual catalog ready.
 - Add visual-reference cards to every picker so selection communicates appearance, not only labels.
 - [x] Normalize shape framing automatically so geometry changes stay legible in one viewport.
 - [x] Expand toward the source plan: 30–40 shapes, 20+ materials, 6–8 environments, 5–6 effects.
