@@ -9,15 +9,14 @@ layout. Both were captured with Chrome SwiftShader by
 The context selector changes the actual WebGL canvas size, so the object is
 reframed for each aspect ratio. Landing keeps the object to the right of the
 copy at desktop widths. Cards and mobile previews put it above the copy.
-The foreground text is editable, and its light
-or dark tone can be switched to inspect contrast and safe space. It is sample
-page content for the editor only; the exported Forma object remains separate.
+Edit the foreground text and switch between light and dark to check contrast
+and clear space. The sample text appears in preview snapshots.
 
 The toolbelt can pause and replay the scene motion. Editing the composition or
 changing context resumes motion so the new state can be inspected. When the
-system requests reduced motion, the preview stays still and replay is disabled;
-resizing redraws the still at the new aspect ratio.
-the [reduced-motion capture](reduced-motion.png) records this phone state. The
+system requests reduced motion, the preview stays still and replay is disabled.
+Resizing redraws the still at the new aspect ratio.
+The [reduced-motion capture](reduced-motion.png) records this phone state. The
 browser verifier checks these transitions and that the phone toolbelt stays
 below the preview frame. **Save preview** downloads the live view with the
 sample copy as a PNG at the canvas resolution. The
