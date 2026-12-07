@@ -288,10 +288,10 @@ const softBlob = defineShape({
   parameterSchema: {
     radius: { kind: 'number', min: 0.3, max: 2, step: 0.05, default: 1, rebuild: true },
     detail: { kind: 'number', min: 2, max: 6, step: 1, default: 4, rebuild: true },
-    strength: { kind: 'number', min: 0, max: 0.6, step: 0.02, default: 0.25, rebuild: true },
-    frequency: { kind: 'number', min: 0.5, max: 4, step: 0.1, default: 1.6, rebuild: true },
+    strength: { kind: 'number', min: 0, max: 0.6, step: 0.02, default: 0.16, rebuild: true },
+    frequency: { kind: 'number', min: 0.5, max: 4, step: 0.1, default: 1.3, rebuild: true },
   },
-  defaultParameters: { radius: 1, detail: 4, strength: 0.25, frequency: 1.6 },
+  defaultParameters: { radius: 1, detail: 4, strength: 0.16, frequency: 1.3 },
   create(params, ctx) {
     // IcosahedronGeometry gives every triangle its own vertices, so its normals come out
     // flat and the blob read crumpled. Weld it first (dropping the seam UVs and normals
