@@ -190,6 +190,10 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
       setStatus({ text: `Exported a ${w}×${h} PNG${w < width * scale || h < pngHeight * scale ? ` (capped at ${maxSide} px, this device's limit)` : ''}.` });
     } catch (err) {
       setStatus({ text: `Export failed: ${(err as Error).message}`, error: true });
+    } finally {
+      // Resizing the drawing buffer clears it. A paused editor still needs
+      // one frame after export to show its restored preview.
+      scene.render();
     }
   }
 

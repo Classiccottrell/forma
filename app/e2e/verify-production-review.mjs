@@ -9,7 +9,11 @@ const browser = await chromium.launch({
 });
 const errors = [];
 try {
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1100, height: 760 } });
+  const page = await browser.newPage({
+    deviceScaleFactor: 2,
+    reducedMotion: 'reduce',
+    viewport: { width: 800, height: 600 },
+  });
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto(`${origin}/editor`);
   await page.waitForSelector('.viewport-host canvas');
@@ -68,7 +72,7 @@ try {
   await page.close();
   console.log('The editor remounted a single canvas after each of two WebGL context losses.');
 
-  const fallback = await browser.newPage();
+  const fallback = await browser.newPage({ reducedMotion: 'reduce' });
   fallback.on('pageerror', (error) => errors.push(String(error)));
   await fallback.addInitScript(() => {
     window.blockFormaWebGL = true;
