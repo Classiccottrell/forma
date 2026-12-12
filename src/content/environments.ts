@@ -3,7 +3,7 @@ import { seededRandom } from 'cc-webgl/matter';
 import { defineEnvironment, environmentRegistry } from '../registry/instances.js';
 import type { EnvironmentCreateContext, EnvironmentHandle } from '../types.js';
 
-// Environment definitions configure scene.background + lights; Studio/Softbox also
+// Environment definitions configure scene.background + lights; Softbox also
 // declare the app-hosted HDR used for reflective image-based lighting.
 
 interface LightHandle extends EnvironmentHandle {
@@ -92,17 +92,49 @@ function createTheme(ctx: EnvironmentCreateContext, params: typeof DEFAULT_LIGHT
   };
 }
 
+// A seamless sweep with a slanted flag. Its edge gives transparent materials
+// a recognizable feature to bend, including in a standalone player.
+function studioSweep(): THREE.DataTexture {
+  const width = 512, height = 256;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const u = x / width, v = y / height;
+      const pool = Math.exp(-3 * ((u - 0.54) ** 2 + (v - 0.36) ** 2));
+      const offset = u - 0.48 - (v - 0.5) * 0.34;
+      const falloff = Math.exp(-(((v - 0.46) / 0.38) ** 4));
+      const flag = Math.exp(-((offset / 0.021) ** 4))
+        + 0.72 * Math.exp(-(((offset + 0.051) / 0.0065) ** 4))
+        + 0.52 * Math.exp(-(((offset + 0.071) / 0.004) ** 4));
+      const feather = Math.exp(-(((offset - 0.04) / 0.07) ** 2));
+      const sweep = 54 + 98 * pool + 32 * Math.exp(-((v - 0.35) ** 2) / 0.028)
+        - 58 * flag * falloff + 16 * feather;
+      const i = 4 * (y * width + x);
+      pixels[i] = sweep * 0.95;
+      pixels[i + 1] = sweep;
+      pixels[i + 2] = sweep * 1.055;
+      pixels[i + 3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, width, height);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 const studio = defineEnvironment({
   id: 'studio',
   label: 'Studio',
   category: 'lighting',
-  hdrPath: 'studio-small-01.hdr',
+
   parameterSchema: LIGHTING_SCHEMA,
   defaultParameters: DEFAULT_LIGHTING,
   update: updateLighting,
   create(params, ctx) {
-    // The app owns the Studio backdrop so the published library stays renderer-agnostic.
-    ctx.scene.background = null;
+    const sweep = studioSweep();
+    ctx.registry.track(sweep);
+    ctx.scene.background = sweep;
     const ambient = new THREE.AmbientLight(0xffffff, 0.5);
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
     keyLight.position.set(0.4, 0.6, 1);

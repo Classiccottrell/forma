@@ -21,6 +21,7 @@ export interface ContactShadowSettings {
  * is part of any PNG export. */
 export class ContactShadow {
   readonly plane: THREE.Mesh;
+  private readonly poolContact: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private readonly target: THREE.WebGLRenderTarget;
   private readonly blurTarget: THREE.WebGLRenderTarget;
   private readonly camera: THREE.OrthographicCamera;
@@ -36,6 +37,20 @@ export class ContactShadow {
   private fade = 1;
 
   constructor(scene: THREE.Scene, resolution = 512) {
+    this.poolContact = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { strength: { value: 0 }, softness: { value: 0.5 } },
+      vertexShader: `varying vec2 footprint; void main(){ footprint=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform float strength,softness; varying vec2 footprint;
+        void main(){ float r=length(footprint);
+          float a=(1.-smoothstep(.23-softness*.15,.75+softness*.25,r))*strength;
+          gl_FragColor=vec4(.025,.032,.043,a); }`,
+    }));
+    this.poolContact.rotation.x = -Math.PI / 2;
+    this.poolContact.renderOrder = -1;
+    this.poolContact.visible = false;
+    scene.add(this.poolContact);
     this.target = new THREE.WebGLRenderTarget(resolution, resolution);
     this.target.texture.generateMipmaps = false;
     this.blurTarget = new THREE.WebGLRenderTarget(resolution, resolution);
@@ -100,6 +115,15 @@ export class ContactShadow {
     this.fade = Math.min(1, Math.max(0, fade));
   }
 
+  setLiquid(weight: number, spread: number, floor: number): void {
+    this.poolContact.visible = this.settings.enabled && weight > 0.001 && this.settings.strength > 0;
+    const radius = 0.78 + 1.13 * spread;
+    this.poolContact.scale.set(radius, radius * 0.92, 1);
+    this.poolContact.position.y = floor - 0.015;
+    this.poolContact.material.uniforms.strength!.value = weight * this.settings.strength * (0.55 + spread * 0.45);
+    this.poolContact.material.uniforms.softness!.value = this.settings.softness;
+  }
+
   /** Renders the shadow for this frame. Skips quietly on renderers without WebGL. */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
     const opacity = this.settings.enabled ? this.settings.strength * this.fade : 0;
@@ -143,6 +167,9 @@ export class ContactShadow {
   }
 
   dispose(): void {
+    this.poolContact.removeFromParent();
+    this.poolContact.geometry.dispose();
+    this.poolContact.material.dispose();
     this.plane.removeFromParent();
     this.camera.removeFromParent();
     this.blurPlane.removeFromParent();

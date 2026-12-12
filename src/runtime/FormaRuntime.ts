@@ -128,6 +128,7 @@ export class FormaRuntime {
     for (const effect of this.effectsSlot.handle ?? []) effect.updateFrame?.(dt, elapsed);
     this.mesh.visible = !this.matter.active || this.matter.meshVisible;
     this.shadow.setFade(this.matter.surfaceAmount);
+    this.shadow.setLiquid(this.matter.liquidAmount, this.matter.state?.disperse ?? 0, this.matter.poolFloor);
     this.shadow.render(this.renderer, this.scene);
     this.atmosphere.update(elapsed, this.renderer, this.camera, this.matter.gasAmount);
   }
@@ -151,6 +152,10 @@ export class FormaRuntime {
    * the 'scroll' trigger. */
   setMatterScroll(progress: number): void {
     this.matter.setScroll(progress);
+  }
+
+  replayMatter(): void {
+    this.matter.restartLoop();
   }
 
   /** 0..1: the current matter trigger value (introspection; 0 for Manual). */
@@ -425,19 +430,41 @@ export class FormaRuntime {
         return;
       }
       const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const target = pmrem.fromEquirectangular(texture);
-      pmrem.dispose();
-      texture.dispose();
+      let target: THREE.WebGLRenderTarget | undefined;
+      const cube = new THREE.WebGLCubeRenderTarget(128, {
+        type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+      });
+      try {
+        target = pmrem.fromEquirectangular(texture);
+        cube.fromEquirectangularTexture(this.renderer, texture);
+      } catch {
+        target?.dispose();
+        cube.dispose();
+        return; // keep both procedural maps if either HDR conversion fails
+      } finally {
+        pmrem.dispose();
+        texture.dispose();
+      }
       if (generation !== this.environmentLoadGeneration || this.disposed || this.environmentSlot.handle !== handle) {
         target.dispose();
+        cube.dispose();
         return;
       }
+      this.environmentSlot.registry.track(() => {
+        if (this.liquidWorld === cube.texture) {
+          this.liquidWorld = null;
+          this.matter.setLiquidEnvironment(null);
+        }
+        cube.dispose();
+      });
+      this.liquidWorld = cube.texture;
       this.loadedEnvironment = { target };
       this.scene.environment = target.texture;
       // Read now, not at load start: strength/rotation may have changed meanwhile.
       const live = withEnvironmentDefaults(def, this._current?.environmentParams ?? next.environmentParams);
       this.scene.environmentIntensity = Number(live.environmentStrength ?? 1);
       this.scene.environmentRotation.y = THREE.MathUtils.degToRad(Number(live.environmentRotation ?? 0));
+      this.syncLiquidEnvironment();
     }, undefined, () => { /* existing lights remain the fallback */ });
   }
 

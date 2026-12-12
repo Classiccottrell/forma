@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { builtInPresets } from 'forma/content';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Composition, FormaScene, ParamValue } from 'forma';
 import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry } from 'forma';
 import { useFormaRuntime, defaultComposition, ensureContentRegistered } from './hooks/useFormaRuntime';
@@ -6,7 +7,7 @@ import { DEFAULT_PRESENTATION, Viewport, type PresentationState } from './compon
 import { ControlPanel, orderByStage } from './components/ControlPanel';
 import { SurpriseMeButton } from './components/SurpriseMeButton';
 import { OnboardingHint } from './components/OnboardingHint';
-import { presentationFromView, readSceneLink } from './sceneLink';
+import { currentView, presentationFromView, readSceneLink, sceneLink } from './sceneLink';
 import { useReducedMotion } from './hooks/useReducedMotion';
 
 /** The editor frames the object with room around it, so dispersed matter (gas, the
@@ -18,8 +19,9 @@ const EDITOR_RUNTIME_OPTIONS = { framing: {} };
  * a reload or a later copy of the URL doesn't carry a stale scene. */
 // Content registers lazily; a link names registry ids, so register before decoding it.
 if (typeof window !== 'undefined') ensureContentRegistered();
-const SHARED_SCENE = typeof window !== 'undefined' ? readSceneLink(window.location.hash) : null;
-if (SHARED_SCENE) history.replaceState(null, '', window.location.pathname + window.location.search);
+const SHARED_SCENE = typeof window !== 'undefined'
+  ? readSceneLink(window.location.hash || window.history.state?.formaScene || '') : null;
+if (SHARED_SCENE && window.location.hash) history.replaceState({ formaScene: window.location.hash }, '', window.location.pathname + window.location.search);
 
 /** True while a shortcut should NOT fire — focus is in a text input, textarea,
  * select, or contenteditable element (search box, SVG-paste textarea, etc.). */
@@ -33,6 +35,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * (main.tsx), so the homepage doesn't carry the 3D code. */
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
+  const studies = useMemo(() => builtInPresets().filter((p) => ['optical-glass', 'silver-knot', 'water-study'].includes(p.id)), []);
   const shared = SHARED_SCENE;
   const { runtime, scene, scheduler, apply: applyRaw, current, contextLost, rendererUnavailable, retryRenderer } =
     useFormaRuntime(hostRef, shared?.composition, EDITOR_RUNTIME_OPTIONS);
@@ -73,8 +76,27 @@ export default function App() {
   // An edit needs a render even if a user paused to inspect a frame.
   useEffect(() => { setMotionPaused(reducedMotion); }, [current, reducedMotion]);
 
+  // A reload of this tab reopens its current composition and camera. A new
+  // visit still opens the default because history state belongs to one entry.
+  useEffect(() => {
+    const save = () => {
+      const saved = sceneLink('', current, currentView(scene, presentation, spin));
+      history.replaceState({ ...history.state, formaScene: saved }, '');
+    };
+    const timer = window.setTimeout(save, 90);
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [current, scene, presentation, spin]);
+
   function replayMotion(): void {
     if (!scheduler || reducedMotion) return;
+    if (current.matter?.form === 'liquid' && current.matter.motion === 'manual') {
+      applyTracked({ matter: { ...current.matter, motion: 'loop', drive: 'disperse' } });
+    }
+    runtime?.replayMatter();
     scheduler.stop();
     scheduler.start(); // resets the elapsed clock that drives scene motion
     setMotionPaused(false);
@@ -82,8 +104,13 @@ export default function App() {
 
   // The contact shadow is rendered under the object by the runtime; Presentation drives it.
   useEffect(() => {
-    runtime?.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
-  }, [runtime, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
+    if (!runtime || !scene) return;
+    runtime.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
+    if (motionPaused || reducedMotion) {
+      runtime.update(0, 0);
+      scene.render();
+    }
+  }, [runtime, scene, motionPaused, reducedMotion, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
 
   // Reserve a copy area in each preview, and keep the object clear of the
   // editor chrome in Object view.
@@ -255,6 +282,13 @@ export default function App() {
 
       <main className="viewport-region" aria-label="Preview">
         <div className="context-toolbar" aria-label="Preview context">
+          <select aria-label="Open a material study" value="" onChange={(event) => {
+            const study = studies.find((p) => p.id === event.target.value);
+            if (study) applyComposition(study.composition);
+          }}>
+            <option value="" disabled>Open a study</option>
+            {studies.map((study) => <option key={study.id} value={study.id}>{study.name}</option>)}
+          </select>
           <label htmlFor="preview-context">View as</label>
           <select id="preview-context" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); setMotionPaused(reducedMotion); }}>
             <option value="object">Object</option>
@@ -262,6 +296,9 @@ export default function App() {
             <option value="card">Card</option>
             <option value="mobile">Mobile page</option>
           </select>
+          {previewMode === 'object' && current.matter?.form === 'liquid' &&
+            <label className="melt-scrub">Melt <input type="range" min="0" max="1" step="0.01" aria-label="Melt position"
+              value={current.matter.disperse} onChange={(e) => applyTracked({ matter: { ...current.matter!, motion: 'manual', disperse: Number(e.target.value) } })} /></label>}
           {previewMode !== 'object' && <details className="context-copy-editor">
             <summary>Edit sample copy</summary>
             <div className="context-copy-fields">

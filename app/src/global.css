@@ -794,7 +794,7 @@ textarea:focus-visible {
 /* Mobile / narrow viewports — M3 item 4. Panel goes full-width and slides fully
    off-screen when collapsed; topbar wraps instead of overflowing. */
 @media (max-width: 640px) {
-  .context-toolbar { top: 64px; left: 12px; }
+  .context-toolbar { top: 64px; left: 12px; right: 12px; flex-wrap: wrap; }
   .preview-frame:not(.preview-frame-object) { left: 12px; right: 12px !important; top: 112px; bottom: 150px; }
   .preview-frame-card { width: min(420px, calc(100vw - 24px)); height: min(420px, calc(100vh - 262px)); min-width: 0; min-height: 0; }
   .preview-frame-mobile { width: min(350px, calc(100vw - 24px)); height: min(580px, calc(100vh - 262px)); min-width: 0; min-height: 0; }
@@ -840,3 +840,6 @@ textarea:focus-visible {
 }
 
 .route-loading { display: grid; place-items: center; height: 100%; color: var(--text-dim); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+.melt-scrub { display: inline-flex; align-items: center; gap: 6px; }
+.melt-scrub input { width: 72px; accent-color: var(--text); }
