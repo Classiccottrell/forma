@@ -24,7 +24,7 @@ export interface Framing {
 }
 
 export const DEFAULT_SUBJECT_RADIUS = 1.2;
-export const DEFAULT_FRAMING_FILL = 0.42;
+export const DEFAULT_FRAMING_FILL = 0.5;
 
 /** An inset that would leave less than this share of the canvas is ignored, so a
  * full-width phone panel doesn't squeeze the object into nothing behind it. */

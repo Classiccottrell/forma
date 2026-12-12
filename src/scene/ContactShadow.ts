@@ -35,6 +35,7 @@ export class ContactShadow {
   private readonly height = 2.6;
   private settings: ContactShadowSettings = { enabled: true, strength: 0.45, softness: 0.5 };
   private fade = 1;
+  private readonly shadowColor = { value: new THREE.Color(0, 0, 0) };
 
   constructor(scene: THREE.Scene, resolution = 512) {
     this.poolContact = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -74,9 +75,10 @@ export class ContactShadow {
     this.depthMaterial = new THREE.MeshDepthMaterial();
     this.depthMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.darkness = { value: 1 };
-      shader.fragmentShader = `uniform float darkness;\n${shader.fragmentShader.replace(
+      shader.uniforms.shadowColor = this.shadowColor;
+      shader.fragmentShader = `uniform float darkness;\nuniform vec3 shadowColor;\n${shader.fragmentShader.replace(
         'gl_FragColor = vec4( vec3( 1.0 - fragCoordZ ), opacity );',
-        'gl_FragColor = vec4( vec3( 0.0 ), ( 1.0 - fragCoordZ ) * darkness );',
+        'gl_FragColor = vec4( shadowColor, ( 1.0 - fragCoordZ ) * darkness );',
       )}`;
     };
     this.depthMaterial.depthTest = false;
@@ -91,6 +93,18 @@ export class ContactShadow {
     this.blurPlane.visible = false;
     this.blurPlane.layers.set(SHADOW_CASTER_LAYER);
     scene.add(this.blurPlane);
+  }
+
+  /** Tints the shadow toward the backdrop: a deep, saturated shade of its hue reads as
+   * the same light blocked, where plain black reads as a grey smudge. Null goes back to black. */
+  setTint(color: THREE.Color | null): void {
+    if (!color) {
+      this.shadowColor.value.setRGB(0, 0, 0);
+      return;
+    }
+    const hsl = { h: 0, s: 0, l: 0 };
+    color.getHSL(hsl);
+    this.shadowColor.value.setHSL(hsl.h, Math.min(1, 0.35 + hsl.s * 0.6), 0.14);
   }
 
   set(settings: ContactShadowSettings): void {

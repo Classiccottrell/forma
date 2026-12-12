@@ -71,13 +71,18 @@ surface, while Brushed Metal and Mineral Matte provide normal/roughness detail o
 Pack UV scale defaults to 2; runtime shape creation supplies stable spherical UVs only
 when a geometry has none.
 
-The app keeps its restrained dusk-sky image as the visible viewport backdrop.
+The app's viewport sits on a flat dark colour under a soft gradient. (It used to load a 1.8 MB sky image there; a render with and without it differed in about 100 of 308,000 pixels, so it was removed.)
 Studio and Softbox use the staged `environments/studio-small-01.hdr` only for
 true PMREM image-based lighting (IBL) reflections on metal and glass. The HDR is
 a 1K CC0 asset sourced from [Poly Haven Studio Small 01](https://polyhaven.com/a/studio_small_01).
 The CSS backdrop and `scene.environment` are separate, so transparent PNG exports
 stay transparent; hosts must pass `FormaRuntimeOptions.environmentBaseUrl` to enable
 HDR loading, while omitted URLs retain the synchronous light fallback.
+
+Courtyard, Canal dusk and Loft hall reflect real photographed HDRIs (the 1K originals averaged down to 512x256, CC0, Greg Zaal, Poly Haven:
+[Royal Esplanade](https://polyhaven.com/a/royal_esplanade), [Venice Sunset](https://polyhaven.com/a/venice_sunset),
+[Photo Studio Loft Hall](https://polyhaven.com/a/photo_studio_loft_hall)). Each file (0.37-0.43 MB) is fetched only
+when its environment is chosen; the homepage and the default editor never request them.
 
 ### Editor UX (M3)
 

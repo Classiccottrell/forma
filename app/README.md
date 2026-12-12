@@ -34,10 +34,10 @@ one of the composed scenes (a different one each visit), which the build writes 
 - *Stills:* the posters and the three-states images live in `public/home/`; run
   `node scripts/capture-home-stills.mjs` with the dev server up after changing a scene.
 
-**Preset previews.** The editor's ten preset cards use real scene captures in
+**Preset previews.** The editor's preset cards use real scene captures in
 `public/presets/`. After changing `src/content/presets.ts` or its rendering, build
 the library, run the app dev server on port 5183, then run
-`npm run presets:capture` in `app/`. This captures all ten with headless Chrome
+`npm run presets:capture` in `app/`. This captures each preset with headless Chrome
 on SwiftShader and writes `/tmp/forma-preset-sheet.png` for visual review.
 Use `npm run presets:capture -- --only <preset-id>` for a focused recapture.
 That mode is for review only: it leaves `preset-captures.json` stale. A full
@@ -105,9 +105,9 @@ For browser checks, serve the production app with
 `node e2e/verify-composed.mjs` also exercises a downloaded composition from disk;
 it needs the sibling `linefield/downloads` checkout described in that script.
 
-`check:bundle` measures the existing `dist/assets/*.js` output and fails above
-975,000 JavaScript bytes or 265,000 summed gzip bytes. It covers the homepage
-and its separately loaded editor chunk together; it does not build.
+`check:bundle` measures the built homepage, editor and context snapshot chunks.
+Each has its own size limit, and all three together must fit within 975,000
+JavaScript bytes and 265,000 summed gzip bytes. New chunks need their own budget.
 
 | Target | Status | Caveat |
 | --- | --- | --- |

@@ -362,6 +362,8 @@ const colorGradeShader = {
   // Lift / gamma / gain, plus saturation and temperature — the standard
   // colourist controls, which is what "colour grading" means in the tools we
   // are measuring against.
+  // Lift, gamma and gain adjust shadows, midtones and highlights. Temperature shifts red
+  // against blue. Keep HDR values above 1 for OutputPass so highlights retain their hue.
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float lift;
@@ -375,34 +377,19 @@ const colorGradeShader = {
       vec4 texel = texture2D(tDiffuse, vUv);
       vec3 c = texel.rgb;
 
-      c = c + lift;                                   // shadows
-      c = pow(max(c, vec3(0.0)), vec3(1.0 / max(gamma, 0.001)));  // midtones
-      c = c * gain;                                   // highlights
+      c = c + lift;
+      c = pow(max(c, vec3(0.0)), vec3(1.0 / max(gamma, 0.001)));
+      c = c * gain;
 
-      // Warm/cool: push red up and blue down (or the reverse).
       c.r += temperature;
       c.b -= temperature;
 
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(luma), c, saturation);
 
-      // Deliberately NOT clamped: the composer buffer is half-float, so a
-      // brightly lit saturated colour legitimately carries channels above 1.0
-      // and clipping them here would skew hue. Only the negative side is
-      // guarded, which pow() already needs anyway.
-      //
-      // NOTE: at neutral defaults this shader is a mathematical identity, yet
-      // enabling it still visibly shifts colour. That is NOT this shader — it
-      // is a pre-existing Forma issue: ANY pass in the composer chain shifts
-      // colour, because the chain never applies the renderer's output
-      // colour-space/tone-mapping conversion (no OutputPass). Verified by
-      // enabling the untouched vignette effect, whose centre is
-      // mathematically unmodified and which shifts identically. Fixing it
-      // means keeping an OutputPass last in the chain, which needs runtime
-      // pass-ordering — tracked on the roadmap, not patched here.
       gl_FragColor = vec4(max(c, 0.0), texel.a);
     }
-  `,
+`,
 };
 
 const colorGrade = defineEffect({
@@ -459,6 +446,8 @@ const filmGrainShader = {
   // Grain plus optional chromatic aberration: both are "imperfection" cues that
   // stop a render reading as a sterile tech demo. Kept in one pass because they
   // are almost always wanted together and one pass is cheaper than two.
+  // Aberration splits channels radially. Scale linear-light grain by brightness to keep
+  // dark areas from speckling. Clamp only negative values before the sRGB transfer.
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float amount;
@@ -474,7 +463,6 @@ const filmGrainShader = {
       vec2 dir = vUv - 0.5;
       vec4 texel;
       if (aberration > 0.0) {
-        // Split the channels radially — strongest at the edges, like a lens.
         vec2 off = dir * aberration;
         texel.r = texture2D(tDiffuse, vUv + off).r;
         texel.g = texture2D(tDiffuse, vUv).g;
@@ -485,19 +473,11 @@ const filmGrainShader = {
       }
 
       float n = rand(vUv + fract(time)) - 0.5;
-      // Grain is added in linear light, where a fixed step is a big jump on a dark
-      // pixel once encoded to sRGB, so dark areas speckle. Scale it with brightness
-      // so grain sits in the image (and behind text over dark areas) instead.
       float lum = dot(max(texel.rgb, 0.0), vec3(0.2126, 0.7152, 0.0722));
       n *= mix(0.12, 1.0, sqrt(clamp(lum, 0.0, 1.0)));
-      // Lower bound only. The composer's buffers are half-float, so values
-      // above 1 are real highlights and must survive to OutputPass (and to any
-      // pass after this one). Below 0 must not: grain can push a dark pixel
-      // negative, and OutputPass's sRGB transfer evaluates pow() on it, which
-      // is NaN for a negative base.
       gl_FragColor = vec4(max(texel.rgb + n * amount, 0.0), texel.a);
     }
-  `,
+`,
 };
 
 /** Film Grain uses the runtime's frame clock, which pauses with the page and
