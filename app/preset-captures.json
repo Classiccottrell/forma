@@ -1,51 +1,51 @@
 {
   "version": 1,
-  "sourceHash": "ea1cd5057e4ade2c10589ef88a8a6a1b41ef1c5759f32fd51cb3e686497b81e9",
-  "bundleHash": "8abe639126cfe28331bb9ddc36ccc8120bcbcb14cb6cfc2208d54bf9ac922d44",
+  "sourceHash": "a2c1afb21575a89554a67abb4759e4d967a81d18f9e7ce79d73aaf7e50f4aa28",
+  "bundleHash": "ba8f55126913928c123a689fc1cf4459161c11ce35283927f8a07d72b408c2a8",
   "captures": [
     {
       "id": "chrome-blob-gradient-sky",
-      "sha256": "5a1663ab879a7487e7769e2ca69ef364760d479b9a2af263ff707547576f8bb7"
+      "sha256": "9afcb93e3febcd58ab5e555390b896eb0d01bf4f888a6e3cba4db3520ae8fc06"
     },
     {
       "id": "holographic-gas-midnight",
-      "sha256": "b4b008ee42ca18966b838c53b7855ac7434b65136e1518e5fb9abf2ac87d3129"
+      "sha256": "11a6c60a741b277b640ca7f69f2f19d36f1be72412c760b955e202e774a677e7"
     },
     {
       "id": "liquid-copper-softbox",
-      "sha256": "3f05536756274b03bf8942e8068cc1e50dc74c78f9a234a0fbbd96f3cee98037"
+      "sha256": "2a073a1ed6912ae14d66238943e5e2e99c27f0a16dec14878bde89a638af0685"
     },
     {
       "id": "clay-pill-softbox",
-      "sha256": "39a8ec01c7f8c6318cd5de35ae595769089220623dc513d2ca310eb32d4613d7"
+      "sha256": "26227ebcf00fc84a4cc84ebe7633d9577cba1e3bb711ef2a38738b6afedee23c"
     },
     {
       "id": "ceramic-card-studio",
-      "sha256": "383a1d27d3edb4a9bbdafa615a15d92cc768e087df5c9634fa88fc64487851b6"
+      "sha256": "dab5af9472423578750ddd4b03e9fdb9ee6344f7b4a3fa21535af6d15078792e"
     },
     {
       "id": "chrome-badge-studio",
-      "sha256": "3d99000d6c549c8a243ce142d0d0d5d18d68f8cc76dca9ad1d4690ee54b8422e"
+      "sha256": "2afcea441def1d4105025c4f45813199cceb957c8924dd37869563caf0781555"
     },
     {
       "id": "frosted-notched-card-softbox",
-      "sha256": "114ca878febced5bdb8f6d7a84f63cd851cf546ac950a8ce7e12a490b487db85"
+      "sha256": "5dd11775ebdfdb3a7a62469724f7a6ff63e91bd6abd5531d117a2e3781687bff"
     },
     {
       "id": "ice-blob-sunset",
-      "sha256": "0af056d561bf2d2979b2bca6932ffc135a056d444e77926e4d00912bd6105e19"
+      "sha256": "7d9a8732b9284ad7efd55daa761c55414f7c155b33679e4851c72b75b9471c01"
     },
     {
       "id": "obsidian-gem-midnight",
-      "sha256": "a8cebed180f5eb1a861cfba4f9d7af44ca7a5cb8062ff94e59831a257b191672"
+      "sha256": "78033231f3a7aa87e447927bf05a03e40fa901911a77cbeeb2a4041530052a54"
     },
     {
       "id": "toon-star-gradient-sky",
-      "sha256": "60e4978707b7b0d89aa20cf023e869f0f33da14b14bfdbcfad414289d1c71a5d"
+      "sha256": "e2def6a23259f0113b83abd0f89b90ddaa4753e4a89754b8bd6cbfd5868c2a3d"
     },
     {
       "id": "gold-torus-softbox",
-      "sha256": "827f3ac8d01e7556e2a0a058e21341774834ab62fa7a009ca763a7ec9a0e0daa"
+      "sha256": "9caf43e88be797feb4074a99b7c08d980918d8049b63937d2f8745be35f7efca"
     }
   ]
 }

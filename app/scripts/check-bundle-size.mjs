@@ -10,12 +10,13 @@ const assetsDir = new URL('../dist/assets/', import.meta.url);
 // the commit that grows the chunk, never to make a failing check pass.
 //   home   = the entry chunk (index-*.js): the whole homepage, and the editor's runtime
 //   editor = the lazy App-*.js chunk the editor route loads on top of the entry
-// The editor route pays for both, so a combined budget covers it as well.
+// Saving a context preview loads the snapshot chunk. Keep the combined cap for all three.
 const chunks = [
   { name: 'home (entry)', match: /^index-.*\.js$/, jsBudget: 157_000, gzipBudget: 51_000 },
   { name: 'editor (lazy App)', match: /^App-.*\.js$/, jsBudget: 820_000, gzipBudget: 217_000 },
+  { name: 'context snapshot', match: /^contextSnapshot-.*\.js$/, jsBudget: 2_500, gzipBudget: 1_300 },
 ];
-const editorRoute = { name: 'editor route (entry + App)', jsBudget: 975_000, gzipBudget: 265_000 };
+const editorRoute = { name: 'editor with context snapshot', jsBudget: 975_000, gzipBudget: 265_000 };
 
 let files;
 try {
@@ -65,9 +66,12 @@ const report = (budget, total) => {
 
 const empty = { js: 0, gzip: 0 };
 for (const chunk of chunks) report(chunk, totals.get(chunk.name) ?? empty);
-const home = totals.get(chunks[0].name) ?? empty;
-const editor = totals.get(chunks[1].name) ?? empty;
-report(editorRoute, { js: home.js + editor.js, gzip: home.gzip + editor.gzip });
+const combined = { js: 0, gzip: 0 };
+for (const total of totals.values()) {
+  combined.js += total.js;
+  combined.gzip += total.gzip;
+}
+report(editorRoute, combined);
 
 if (failures.length) {
   console.error(`Bundle check failed: ${failures.join('; ')}.`);
