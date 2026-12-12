@@ -107,16 +107,19 @@ describe('environment lighting reflects the composition', () => {
     const loader = { load: (_url: string, onLoad: (texture: THREE.Texture) => void) => { finishLoad = onLoad; } } as never;
     const fromEquirectangular = vi.spyOn(THREE.PMREMGenerator.prototype, 'fromEquirectangular')
       .mockReturnValue({ texture: new THREE.Texture(), dispose() {} } as never);
+    const cubeFromHdr = vi.spyOn(THREE.WebGLCubeRenderTarget.prototype, 'fromEquirectangularTexture').mockReturnThis();
     const pmremDispose = vi.spyOn(THREE.PMREMGenerator.prototype, 'dispose').mockImplementation(() => {});
     const runtime = new FormaRuntime({
       scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: {} as THREE.WebGLRenderer,
       environmentBaseUrl: 'https://assets.test/', environmentLoader: loader,
     });
-    runtime.applyComposition(composition('studio', { environmentStrength: 1 }));
-    runtime.applyComposition(composition('studio', { environmentStrength: 0.25 }));
+    runtime.applyComposition(composition('softbox', { environmentStrength: 1 }));
+    runtime.applyComposition(composition('softbox', { environmentStrength: 0.25 }));
     finishLoad(new THREE.Texture());
+    expect(cubeFromHdr).toHaveBeenCalledTimes(1);
     expect(runtime.scene.environmentIntensity).toBe(0.25);
     runtime.dispose();
+    cubeFromHdr.mockRestore();
     fromEquirectangular.mockRestore();
     pmremDispose.mockRestore();
   });

@@ -56,6 +56,19 @@ interface PresetSpec {
  * reflectivity matched to environment, effect chosen to complement the mood. */
 const BUILT_IN_PRESET_SPECS: PresetSpec[] = [
   {
+    id: 'optical-glass', name: 'Bent Light', tags: ['glass', 'studio'],
+    spec: { shapeId: 'torus', materialId: 'glass', materialOverrides: { color: '#dcf9f7', transmission: 1 }, environmentId: 'studio' },
+  },
+  {
+    id: 'silver-knot', name: 'Silver Knot', tags: ['metal', 'studio'],
+    spec: { shapeId: 'knot', materialId: 'chrome', environmentId: 'studio' },
+  },
+  {
+    id: 'water-study', name: 'Water Study', tags: ['water', 'liquid'],
+    spec: { shapeId: 'soft-blob', materialId: 'glass', materialOverrides: { color: '#e6f8f9', transmission: 1 },
+      environmentId: 'studio', matter: { form: 'liquid', disperse: 0.62, motion: 'loop', drive: 'disperse', cursor: 'off' } },
+  },
+  {
     // The editor's opening scene (see app defaultComposition), kept as a preset so it is
     // one click away after you have changed everything.
     id: 'chrome-blob-gradient-sky',
