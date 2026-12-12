@@ -1,6 +1,12 @@
 # Studio optics review
 
+[Download the offline review](./forma-linefield-review.zip) and open the extracted `index.html` in a WebGL 2 browser. It contains three Forma exports and the three new Space works from Linefield commit `11dc157`. Each file opens on its own. For interactive edits, use the candidate editor or the corresponding Linefield gallery piece.
+
+![Studio water, glass and chrome comparison](comparison.jpg)
+
 Soft Blob, fixed 18° camera angles, 760 × 580, reduced motion. Captured from the editor with Chromium and SwiftShader. The switch check selects Chrome, Softbox, Glass, then Studio on a single running canvas. The water shadow comparison uses identical scene parameters apart from the Floor shadow toggle.
+
+The production editor restored Water Study at Melt 0.84 after refresh. At 400 × 300, the Bent Light PNG covered 15,150 pixels and the Water Study PNG at Melt 0.72 covered 12,688. In both images all four corners had zero alpha. The browser test is in `app/e2e/verify-material-studies.mjs`.
 
 Open these links with the candidate build running on port 5194.
 

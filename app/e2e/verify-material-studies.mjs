@@ -43,6 +43,7 @@ try {
   if (await exportPanel.getAttribute('aria-expanded') !== 'true') await exportPanel.click();
   await page.getByTestId('export-width').fill('400');
   await page.getByTestId('export-height').fill('300');
+  await page.getByRole('radio', { name: '1×' }).click();
   for (const id of ['optical-glass', 'water-study']) {
     await studies.selectOption(id);
     if (id === 'water-study') await melt.fill('0.72');
