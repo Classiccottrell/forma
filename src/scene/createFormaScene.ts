@@ -4,6 +4,9 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { applyFraming, computeFraming, type Framing, type FramingInsets } from './framing.js';
 
+/** The tone mapping every Forma scene is rendered with. */
+export const TONE_MAPPING = THREE.NeutralToneMapping;
+
 /**
  * Owned scene bootstrap (expansion roadmap §2 item 1 / §1a). Replaces the two
  * divergent raw-three bootstraps that used to live independently in
@@ -83,6 +86,10 @@ export function createFormaScene(opts: CreateFormaSceneOptions): FormaScene {
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setClearAlpha(0);
+  // Neutral (Khronos PBR Neutral) keeps colour true while bright highlights roll off,
+  // where no tone mapping clips them to flat white. The OutputPass below applies it.
+  renderer.toneMapping = TONE_MAPPING;
+  renderer.toneMappingExposure = 1;
   // Before the composer exists: it sizes its buffers from the renderer's ratio.
   renderer.setPixelRatio(opts.pixelRatio ?? Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2));
   renderer.setSize(Math.max(el.clientWidth, 1), Math.max(el.clientHeight, 1));

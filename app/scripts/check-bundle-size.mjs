@@ -3,11 +3,19 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const assetsDir = new URL('../dist/assets/', import.meta.url);
-// The site now has a lightweight homepage and a separate, lazy editor route.
-// These totals cover both assets, including their shared runtime, with modest
-// headroom above the Phase 6 baseline (946 KB / 259 KB gzip).
-const jsBudget = 975_000;
-const gzipBudget = 265_000;
+
+// The site has a lightweight homepage and a separate, lazy editor route. Each chunk
+// gets its own budget so growth in one cannot hide in the headroom of the other.
+// Budgets sit a few percent above the 3 December 2026 sizes; raise one on purpose, in
+// the commit that grows the chunk, never to make a failing check pass.
+//   home   = the entry chunk (index-*.js): the whole homepage, and the editor's runtime
+//   editor = the lazy App-*.js chunk the editor route loads on top of the entry
+// The editor route pays for both, so a combined budget covers it as well.
+const chunks = [
+  { name: 'home (entry)', match: /^index-.*\.js$/, jsBudget: 157_000, gzipBudget: 51_000 },
+  { name: 'editor (lazy App)', match: /^App-.*\.js$/, jsBudget: 820_000, gzipBudget: 217_000 },
+];
+const editorRoute = { name: 'editor route (entry + App)', jsBudget: 975_000, gzipBudget: 265_000 };
 
 let files;
 try {
@@ -22,21 +30,45 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-let jsBytes = 0;
-let gzipBytes = 0;
-for (const file of files) {
+const sizeOf = async (file) => {
   const path = join(assetsDir.pathname, file);
-  const bytes = await stat(path).then(({ size }) => size);
-  jsBytes += bytes;
-  gzipBytes += gzipSync(await readFile(path)).length;
-}
-
-console.log(`JavaScript: ${jsBytes.toLocaleString()} bytes / ${jsBudget.toLocaleString()} budget`);
-console.log(`Gzip:       ${gzipBytes.toLocaleString()} bytes / ${gzipBudget.toLocaleString()} budget`);
+  return { js: await stat(path).then(({ size }) => size), gzip: gzipSync(await readFile(path)).length };
+};
 
 const failures = [];
-if (jsBytes > jsBudget) failures.push(`JavaScript exceeds ${jsBudget.toLocaleString()} bytes`);
-if (gzipBytes > gzipBudget) failures.push(`gzip exceeds ${gzipBudget.toLocaleString()} bytes`);
+const totals = new Map();
+const unclassified = [];
+for (const file of files) {
+  const group = chunks.find((chunk) => chunk.match.test(file));
+  if (!group) {
+    unclassified.push(file);
+    continue;
+  }
+  const size = await sizeOf(file);
+  const total = totals.get(group.name) ?? { js: 0, gzip: 0 };
+  total.js += size.js;
+  total.gzip += size.gzip;
+  totals.set(group.name, total);
+}
+
+if (unclassified.length) {
+  failures.push(`no budget for ${unclassified.join(', ')} (add a chunk to check-bundle-size.mjs)`);
+}
+
+const report = (budget, total) => {
+  console.log(`${budget.name}`);
+  console.log(`  JavaScript: ${total.js.toLocaleString()} bytes / ${budget.jsBudget.toLocaleString()} budget`);
+  console.log(`  Gzip:       ${total.gzip.toLocaleString()} bytes / ${budget.gzipBudget.toLocaleString()} budget`);
+  if (total.js > budget.jsBudget) failures.push(`${budget.name} JavaScript exceeds ${budget.jsBudget.toLocaleString()} bytes`);
+  if (total.gzip > budget.gzipBudget) failures.push(`${budget.name} gzip exceeds ${budget.gzipBudget.toLocaleString()} bytes`);
+};
+
+const empty = { js: 0, gzip: 0 };
+for (const chunk of chunks) report(chunk, totals.get(chunk.name) ?? empty);
+const home = totals.get(chunks[0].name) ?? empty;
+const editor = totals.get(chunks[1].name) ?? empty;
+report(editorRoute, { js: home.js + editor.js, gzip: home.gzip + editor.gzip });
+
 if (failures.length) {
   console.error(`Bundle check failed: ${failures.join('; ')}.`);
   process.exit(1);
