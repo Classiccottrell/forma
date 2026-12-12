@@ -16,8 +16,8 @@ export interface ExportPNGTarget {
 }
 
 export interface ExportPNGOptions {
-  /** Target capture size in px. Omit either to keep the renderer's current size on
-   * that axis. Roadmap §2 item 6. */
+  /** Output dimensions in image pixels. Omit either to keep the drawing
+   * buffer's pixel count on that axis, including the device pixel ratio. */
   width?: number;
   height?: number;
   /** Nulls `scene.background` for the capture, then restores it. Default true —
@@ -49,6 +49,7 @@ export function exportPNG(target: ExportPNGTarget, opts: ExportPNGOptions = {}):
   const prevWidth = renderer.domElement.width;
   const prevHeight = renderer.domElement.height;
   const prevPixelRatio = renderer.getPixelRatio();
+  const prevSize = renderer.getSize(new THREE.Vector2());
   const prevAspect = camera.aspect;
   const prevPosition = camera.position.clone();
   const prevQuaternion = camera.quaternion.clone();
@@ -56,16 +57,20 @@ export function exportPNG(target: ExportPNGTarget, opts: ExportPNGOptions = {}):
   const prevBackground = scene.background;
   const prevView = camera.view ? { ...camera.view } : null;
 
-  const targetW = width ?? Math.round(prevWidth / prevPixelRatio);
-  const targetH = height ?? Math.round(prevHeight / prevPixelRatio);
-  const resizing = targetW !== Math.round(prevWidth / prevPixelRatio) || targetH !== Math.round(prevHeight / prevPixelRatio);
+  const targetW = width ?? prevWidth;
+  const targetH = height ?? prevHeight;
+  if (![targetW, targetH].every((size) => Number.isSafeInteger(size) && size > 0)) {
+    return Promise.reject(new Error('exportPNG: dimensions must be positive whole pixels'));
+  }
+  const resizing = targetW !== prevWidth || targetH !== prevHeight;
 
   const restore = () => {
     scene.background = prevBackground;
-    renderer.setPixelRatio(prevPixelRatio);
     if (resizing) {
-      renderer.setSize(Math.round(prevWidth / prevPixelRatio), Math.round(prevHeight / prevPixelRatio));
-      composer?.setSize(Math.round(prevWidth / prevPixelRatio), Math.round(prevHeight / prevPixelRatio));
+      renderer.setPixelRatio(prevPixelRatio);
+      renderer.setSize(prevSize.x, prevSize.y, false);
+      composer?.setPixelRatio(prevPixelRatio);
+      composer?.setSize(prevSize.x, prevSize.y);
     }
     camera.position.copy(prevPosition);
     camera.quaternion.copy(prevQuaternion);
@@ -79,7 +84,9 @@ export function exportPNG(target: ExportPNGTarget, opts: ExportPNGOptions = {}):
   try {
     if (transparentBackground) scene.background = null;
     if (resizing) {
-      renderer.setSize(targetW, targetH);
+      renderer.setPixelRatio(1);
+      renderer.setSize(targetW, targetH, false);
+      composer?.setPixelRatio(1);
       composer?.setSize(targetW, targetH);
       camera.aspect = targetW / targetH;
       camera.updateProjectionMatrix();
@@ -95,19 +102,17 @@ export function exportPNG(target: ExportPNGTarget, opts: ExportPNGOptions = {}):
 
     const canvas = renderer.domElement;
     return new Promise((resolve, reject) => {
-      try {
-        canvas.toBlob((blob) => {
-          restore();
-          if (blob) resolve(blob);
-          else reject(new Error('exportPNG: canvas.toBlob returned null'));
-        }, 'image/png');
-      } catch (error) {
-        restore();
-        reject(error);
-      }
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('exportPNG: canvas.toBlob returned null'));
+      }, 'image/png');
     });
   } catch (error) {
-    restore();
     return Promise.reject(error);
+  } finally {
+    // Encoding can outlive a frame, a second export, or the scene itself.
+    // toBlob takes the pixel snapshot synchronously, so restore before any
+    // of those can see the temporary camera or drawing buffer.
+    restore();
   }
 }

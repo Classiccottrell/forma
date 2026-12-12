@@ -1,0 +1,30 @@
+[
+  {
+    "mode": "object",
+    "width": 1440,
+    "height": 900,
+    "canvasWidth": 1440,
+    "canvasHeight": 900
+  },
+  {
+    "mode": "landing",
+    "width": 1392,
+    "height": 694,
+    "canvasWidth": 1390,
+    "canvasHeight": 692
+  },
+  {
+    "mode": "card",
+    "width": 480,
+    "height": 480,
+    "canvasWidth": 478,
+    "canvasHeight": 478
+  },
+  {
+    "mode": "mobile",
+    "width": 350,
+    "height": 650,
+    "canvasWidth": 348,
+    "canvasHeight": 648
+  }
+]

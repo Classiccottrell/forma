@@ -1,0 +1,50 @@
+[
+  {
+    "shape": "soft-blob",
+    "disperse": 0.25
+  },
+  {
+    "shape": "soft-blob",
+    "disperse": 0.55
+  },
+  {
+    "shape": "soft-blob",
+    "disperse": 0.85
+  },
+  {
+    "shape": "soft-blob",
+    "disperse": 1
+  },
+  {
+    "shape": "torus",
+    "disperse": 0.25
+  },
+  {
+    "shape": "torus",
+    "disperse": 0.55
+  },
+  {
+    "shape": "torus",
+    "disperse": 0.85
+  },
+  {
+    "shape": "torus",
+    "disperse": 1
+  },
+  {
+    "shape": "spring",
+    "disperse": 0.25
+  },
+  {
+    "shape": "spring",
+    "disperse": 0.55
+  },
+  {
+    "shape": "spring",
+    "disperse": 0.85
+  },
+  {
+    "shape": "spring",
+    "disperse": 1
+  }
+]

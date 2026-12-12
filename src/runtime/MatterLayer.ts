@@ -184,6 +184,18 @@ void main() {
     this.fluid?.setPalette(tint, tint.clone().multiplyScalar(0.15), white.clone().multiplyScalar(0.55));
   }
 
+  /** What the liquid is made of, from the mesh material (metalness, transmission,
+   * roughness), so each material melts into its own kind of liquid. */
+  setLiquidLook(look: { metal: number; opacity: number; roughness: number }): void {
+    this.fluid?.setLook(look);
+  }
+
+  /** The world the liquid reflects: a cube map (see `createReflectionCube`), its gain and
+   * rotation. Null returns it to the plain gradient. */
+  setLiquidEnvironment(cube: THREE.CubeTexture | null, gain = 1, rotationY = 0): void {
+    this.fluid?.setEnvironment(cube, gain, rotationY);
+  }
+
   apply(settings: MatterSettings | undefined): void {
     const wasActive = this.settings !== null;
     this.settings = settings ?? null;
@@ -296,7 +308,12 @@ void main() {
     this.renderer.getDrawingBufferSize(this.crack.uBuf.value);
     u.uTime.value = this.reducedMotion ? 0 : elapsed;
     u.uState.value = this.formNow;
-    u.uDisperse.value = d;
+    // Gas should still read as the chosen object through the middle of a
+    // transition. The particle shader's outward spread is strong enough that
+    // a linear Disperse value turns every shape into the same full-frame haze
+    // around 0.5. Delay only its *visual* spread; the authored value, trigger,
+    // page-current state and the fully dispersed end state stay unchanged.
+    u.uDisperse.value = d * (1 - w.gas) + d * d * w.gas;
     u.uPointer.value.copy(this.pointer);
     u.uPush.value += ((this.pointerActive && !this.reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
     const cursor = this.reducedMotion ? 'off' : s.cursor;
