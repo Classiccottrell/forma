@@ -43,6 +43,12 @@ export interface ExportPNGOptions {
  * between them guarantees nothing composites/clears in between.
  */
 export function exportPNG(target: ExportPNGTarget, opts: ExportPNGOptions = {}): Promise<Blob> {
+  // The runtime's presence motion (intro, hover tilt) must not reach an export: render at rest.
+  const atRest = target.scene.userData.formaAtRest as (<T>(fn: () => T) => T) | undefined;
+  return atRest ? atRest(() => renderExport(target, opts)) : renderExport(target, opts);
+}
+
+function renderExport(target: ExportPNGTarget, opts: ExportPNGOptions): Promise<Blob> {
   const { renderer, scene, camera, composer, framing } = target;
   const { width, height, transparentBackground = true } = opts;
 

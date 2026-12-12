@@ -23,7 +23,7 @@ function sha256(data) { return createHash('sha256').update(data).digest('hex'); 
 export function sourceHash() {
   const paths = [
     ...walk(resolve(ROOT, 'src')),
-    ...['backgrounds', 'environments', 'textures'].flatMap((name) => walk(resolve(APP, 'public', name))),
+    ...['environments', 'textures'].flatMap((name) => walk(resolve(APP, 'public', name))),
     ...['package.json', 'package-lock.json', 'vite.config.ts', 'vite.browser.config.ts'].map((name) => resolve(ROOT, name)),
     resolve(APP, 'vite.config.ts'),
     resolve(APP, 'scripts/capture-preset-thumbs.mjs'),
