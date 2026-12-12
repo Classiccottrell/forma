@@ -239,6 +239,11 @@ void main() {
     return { disperse: this.disperseNow, form: this.formNow < 0.5 ? 'solid' : this.formNow < 1.5 ? 'liquid' : 'gas' };
   }
 
+  restartLoop(): void {
+    this.loopT = 0;
+    this.triggerNow = 0;
+  }
+
   /** Scroll progress through the host element, 0 (just entering) .. 1 (leaving). */
   setScroll(progress: number): void {
     this.scroll = clamp01(Number.isFinite(progress) ? progress : 0);
@@ -341,14 +346,14 @@ void main() {
     const density = DENSITY[s.density];
     const drawn = Math.round(density * (1 + (GAS_EXTRA - 1) * w.gas));
     this.points.geometry.setDrawRange(0, drawn);
-    this.points.visible = true;
+    this.points.visible = !this.fluid || w.liquid < 0.995;
     const gain = Math.sqrt(25_000 / drawn);
     u.uOpacity.value = gain * (0.035 + 0.2 * Math.max(Math.min(1, d * 2.5), w.gas * 0.8)) * (1 + w.gas * d * 0.5);
     if (this.fluid) {
       this.fluid.enabled = w.liquid > 0.01;
       this.fluid.mix = w.liquid;
-      this.fluid.time = elapsed;
-      this.fluid.shimmer = w.liquid * ease(clamp01((d - 0.6) / 0.4));
+      this.fluid.time = u.uTime.value;
+      this.fluid.shimmer = w.liquid * Math.sin(Math.PI * d);
     }
   }
 
@@ -366,6 +371,12 @@ void main() {
   get surfaceAmount(): number {
     return this.settings ? Math.max(0, 1 - this.crack.uBreak.value / 1.15) : 1;
   }
+
+  get liquidAmount(): number {
+    return this.settings ? matterFormWeights(this.formNow).liquid : 0;
+  }
+
+  get poolFloor(): number { return FLOOR * FRAMED_RADIUS; }
 
   /** Whether the mesh should draw at all this frame (it is fully cracked away otherwise). */
   get meshVisible(): boolean {
@@ -405,7 +416,7 @@ void main() {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 6);
     this.points.geometry.dispose();
     this.points.geometry = g;
-    this.fluid?.setGeometry(g);
+    this.fluid?.setGeometry(g, FRAMED_RADIUS);
     this.sampledFor = { geometry: src.geometry, density: count, version: this.geometryVersion };
   }
 

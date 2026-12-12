@@ -12,6 +12,10 @@ PRs against these items before starting overlapping work.
 
 **Starting point.** Main at `ba21707` includes the 30-shape audit, preset renders, Gas midpoint work, context preview, PNG sizing and the earlier Liquid pass. The owner still sees weak glass and water, lost Studio reflections and missing shadows. In the captured water frame, the horizon crosses the body almost straight and the brightest glint sits on top of it. Use that image as the visual baseline. [Published Studio water capture](app/reviews/2026-12-07-studio-water.png) · [Merged implementation](https://github.com/Classiccottrell/forma/pull/54) · [Shape and material audit](app/reviews/2026-12-05-review.md)
 
+### Material review build
+
+Open Bent Light, Silver Knot or Water Study from **Open a study** in the editor. Studio has its own reflection panels. The glass material exposes thickness, and the water study can be scrubbed from its standing form into a pool with a contact shadow. The editor requires the matching cc-webgl implementation. The independent physical-device review and the Pages smoke test follow the release decision. [Fixed-camera editor captures](app/reviews/2026-12-09-materials/README.md) · [Renderer dependency](https://github.com/Classiccottrell/cc-webgl/pull/5)
+
 ### Implementation queue
 
 The order below governs the next release. The December 7 queue and F0–F7 below it retain the research, previous delivery record and longer-term scope. Each row ends in something the owner can open. Optical changes that affect multiple materials share a fixed camera and lighting setup throughout review.

@@ -10,7 +10,7 @@ function baseComposition(): Composition {
     shapeId: 'torus',
     shapeParams: { radius: 0.8, tube: 0.3, radialSegments: 16 },
     materialId: 'glass',
-    materialParams: { color: '#ffffff', transmission: 0.9 },
+    materialParams: { color: '#ffffff', transmission: 0.9, thickness: 1.45 },
     textureId: 'none',
     textureParams: {},
     environmentId: 'gradient-sky',
@@ -25,6 +25,13 @@ describe('serialize round-trip', () => {
     const c = baseComposition();
     const round = deserializeComposition(serializeComposition(c));
     expect(round).toEqual(c);
+  });
+
+  it('opens saved glass from before the thickness control existed', () => {
+    const legacy = baseComposition();
+    delete legacy.materialParams.thickness;
+    const round = deserializeComposition(serializeComposition(legacy));
+    expect(round.materialParams).toEqual({ ...legacy.materialParams, thickness: 1.45 });
   });
 
   it('rejects an unknown shapeId', () => {

@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const origin = process.env.FORMA_DEV_ORIGIN ?? 'http://localhost:5184';
 const matrix = process.argv.includes('--matrix');
-const out = resolve(app, matrix ? 'reviews/2026-12-05-matrix' : 'reviews/2026-12-05-shapes');
+const out = process.env.FORMA_AUDIT_OUT ?? resolve(app, matrix ? 'reviews/2026-12-05-matrix' : 'reviews/2026-12-05-shapes');
 mkdirSync(out, { recursive: true });
 const dist = (file) => import(pathToFileURL(resolve(app, '../dist', file)).href);
 const content = await dist('content/index.js');
@@ -44,15 +44,13 @@ try {
   if (!/swiftshader/i.test(gl)) throw new Error(`expected SwiftShader, got ${gl}`);
 
   const captures = [];
-  const page = await browser.newPage({ viewport: { width: 480, height: 480 }, deviceScaleFactor: 1 });
-  // Give setContent the app's loopback origin; about:blank cannot load the
-  // localhost bundle under Chromium's private-network policy.
-  await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   for (const { shape, look } of cases) {
-    errors.length = 0;
+    // A fresh page releases the prior embed's WebGL context and animation loop.
+    const page = await browser.newPage({ viewport: { width: 480, height: 480 }, deviceScaleFactor: 1 });
+    await page.goto(origin, { waitUntil: 'domcontentloaded' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     const scene = composition({ shapeId: shape.id, materialId: look.material, environmentId: look.environment, matter: {
       form: look.form, motion: 'manual', cursor: 'off', disperse: look.form === 'gas' ? 0.55 : look.form === 'liquid' ? 0.3 : 0,
     } });
@@ -66,11 +64,11 @@ try {
     }
     await page.waitForTimeout(400);
     if (errors.length) throw new Error(`${shape.id}/${look.name}: ${errors.join('; ')}`);
-    const shot = await page.screenshot();
+    const shot = await page.screenshot({ timeout: 90_000 });
+    await page.close();
     captures.push({ id: shape.id, label: matrix ? look.name : shape.label, src: `data:image/png;base64,${shot.toString('base64')}` });
     console.log(`${captures.length}/${cases.length} ${shape.id} ${matrix ? look.name : ''}`);
   }
-  await page.close();
 
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',

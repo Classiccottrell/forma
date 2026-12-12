@@ -25,6 +25,10 @@ export function deserializeComposition(s: string): Composition {
   assertKeysMatch('shapeParams', c.shapeParams, shapeDef.parameterSchema);
 
   const materialDef = materialRegistry.require(c.materialId);
+  // Scenes saved before glass used physical transmission have no thickness.
+  if (c.materialId === 'glass' && c.materialParams.thickness === undefined) {
+    c.materialParams = { ...c.materialParams, thickness: materialDef.defaultParameters.thickness! };
+  }
   assertKeysMatch('materialParams', c.materialParams, materialDef.parameterSchema);
 
   const textureId = c.textureId ?? 'none';

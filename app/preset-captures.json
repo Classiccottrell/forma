@@ -1,8 +1,20 @@
 {
   "version": 1,
-  "sourceHash": "a2c1afb21575a89554a67abb4759e4d967a81d18f9e7ce79d73aaf7e50f4aa28",
-  "bundleHash": "ba8f55126913928c123a689fc1cf4459161c11ce35283927f8a07d72b408c2a8",
+  "sourceHash": "fc335d9e116acc17330500fdea354c7c31316b54fa032073d9f25b802d3da09f",
+  "bundleHash": "a0377f004cff81972d9750f9dd48ea305b3117decc280caa73df4bbf7ff7e070",
   "captures": [
+    {
+      "id": "optical-glass",
+      "sha256": "5985879a53f41e196c4f0ea508dbfc1225189cd4d26d5eb407314054dd248ed9"
+    },
+    {
+      "id": "silver-knot",
+      "sha256": "4eab986f17e7006026ec13dcc9f58609920b9fcf289ddee071d3d3299869dbec"
+    },
+    {
+      "id": "water-study",
+      "sha256": "28a1447a0451ad1fd9ed49c4cb5dd8267d3ac3e8b33f3095a1cc82a391080c7b"
+    },
     {
       "id": "chrome-blob-gradient-sky",
       "sha256": "9afcb93e3febcd58ab5e555390b896eb0d01bf4f888a6e3cba4db3520ae8fc06"
@@ -13,7 +25,7 @@
     },
     {
       "id": "liquid-copper-softbox",
-      "sha256": "2a073a1ed6912ae14d66238943e5e2e99c27f0a16dec14878bde89a638af0685"
+      "sha256": "ea83378e7f4fc7a3b72b5a858752a2475ab9c54441216f12669a0266a0e80ce4"
     },
     {
       "id": "clay-pill-softbox",
@@ -21,7 +33,7 @@
     },
     {
       "id": "ceramic-card-studio",
-      "sha256": "dab5af9472423578750ddd4b03e9fdb9ee6344f7b4a3fa21535af6d15078792e"
+      "sha256": "eec9bb3fa1528b74980cd972f3076968720ee0248e35509fe13a2bf4c48104de"
     },
     {
       "id": "chrome-badge-studio",
@@ -29,7 +41,7 @@
     },
     {
       "id": "frosted-notched-card-softbox",
-      "sha256": "5dd11775ebdfdb3a7a62469724f7a6ff63e91bd6abd5531d117a2e3781687bff"
+      "sha256": "63bb7c9d1e3b1d584f1acf6407c10560bb918e03cb27629009c9846989f37036"
     },
     {
       "id": "ice-blob-sunset",
