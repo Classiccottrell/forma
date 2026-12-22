@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "[ -d ../cc-webgl ] || git clone --depth 1 https://github.com/Classiccottrell/cc-webgl ../cc-webgl; npm --prefix ../cc-webgl ci && npm --prefix ../cc-webgl run build && npm ci && npm --prefix app ci",
+  "installCommand": "[ -d ../cc-webgl ] || { git init -q ../cc-webgl && git -C ../cc-webgl fetch -q --depth 1 https://github.com/Classiccottrell/cc-webgl $(node -p \"require('./package.json').ccWebgl.ref\") && git -C ../cc-webgl checkout -q FETCH_HEAD; }; npm --prefix ../cc-webgl ci && npm --prefix ../cc-webgl run build && npm ci && npm --prefix app ci",
   "buildCommand": "npm run build && npm --prefix app run build",
   "outputDirectory": "app/dist",
   "rewrites": [

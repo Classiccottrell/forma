@@ -13,6 +13,12 @@ npm install   # cc-webgl consumed as file:../cc-webgl; three pinned to ^0.185.1
 cd app && npm install   # editor product app — its own package.json, React + forma (file:..)
 ```
 
+Deploys build cc-webgl at the commit in `package.json`'s `ccWebgl.ref`, not the tip of
+its `main`. Check out that commit in `../cc-webgl` (and run its `npm run build`) so local
+work matches the live site. To take a newer cc-webgl, bump the ref in a Forma pull
+request and refresh the preset captures (`npm run presets:capture` in `app/`), since the
+capture gate treats a new ref as a render change.
+
 ## Scripts (library — `Projects/Forma/`)
 
 - `npm run dev` — serves `harness/` (live switching UI, JSON round-trip, PNG export, embed-code, leak-check button + HUD) at the printed localhost URL.

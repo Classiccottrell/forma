@@ -19,6 +19,9 @@
   "dependencies": {
     "cc-webgl": "file:../cc-webgl"
   },
+  "ccWebgl": {
+    "ref": "16073077f73957449c8cae38d0573dc89789070d"
+  },
   "peerDependencies": {
     "three": "^0.185.1"
   },
