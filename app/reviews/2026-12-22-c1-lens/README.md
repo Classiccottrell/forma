@@ -13,7 +13,7 @@ Branch `cinematic/c1-lens-presets`, stacked on step 0. Spec: [camera-framing.md]
 
 - Library typecheck, harness typecheck, 186/186 tests, library build, app typecheck: pass.
 - New `tests/lens.test.ts`: the conversions round-trip, and the framed object's screen height at every preset lens is within 3% of 50 mm, with nothing past the far plane up to 200 mm.
-- Editor route bundle 265,134 / 265,000 gzip: **over by 134 bytes**. Step 0 left 13 bytes of room, so this and every later phase needs a budget call.
+- Editor route bundle 265,134 gzip. That was 134 bytes over the old 265,000 budget, so the editor route's gzip budget is now 270,000 (your call, Dec 22), leaving about 4.9 KB for the next phases.
 - App build still stops at the stale-capture check (from step 0).
 
 ## Still to do (needs Chrome)
