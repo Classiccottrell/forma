@@ -150,6 +150,64 @@ describe('matter layer', () => {
     runtime.dispose();
   });
 
+  /** The matter layer's own Form weights (private; read for these checks only). */
+  const formOf = (runtime: FormaRuntime) => (runtime as unknown as {
+    matter: { liquidAmount: number; uniforms: { uForm: { value: THREE.Vector4 } } };
+  }).matter;
+
+  it('goes from Solid to Gas and back without passing through Liquid', () => {
+    const runtime = matterRuntime();
+    runtime.applyComposition(composition('sphere', low({ form: 'solid' })));
+    runtime.updateMatter(1 / 60, 0);
+    let peak = 0;
+    let gasMid = false;
+    runtime.applyComposition(composition('sphere', low({ form: 'gas' })));
+    for (let i = 0; i < 180; i++) {
+      runtime.updateMatter(1 / 60, i / 60);
+      peak = Math.max(peak, formOf(runtime).liquidAmount);
+      const [solid, , gas] = formOf(runtime).uniforms.uForm.value.toArray();
+      if (solid > 0.2 && gas > 0.2) gasMid = true; // a real crossfade, not a jump
+    }
+    expect(peak).toBe(0);
+    expect(gasMid).toBe(true);
+    expect(runtime.matterState?.form).toBe('gas');
+    expect(formOf(runtime).uniforms.uForm.value.toArray()).toEqual([0, 0, 1, 1]);
+    runtime.applyComposition(composition('sphere', low({ form: 'solid' })));
+    for (let i = 0; i < 180; i++) {
+      runtime.updateMatter(1 / 60, 3 + i / 60);
+      peak = Math.max(peak, formOf(runtime).liquidAmount);
+    }
+    expect(peak).toBe(0);
+    expect(runtime.matterState?.form).toBe('solid');
+    runtime.dispose();
+  });
+
+  it('never turns Liquid on when a trigger drives Solid toward Gas', () => {
+    const runtime = matterRuntime();
+    runtime.applyComposition(composition('sphere', low({ form: 'gas', motion: 'enter', drive: 'form' })));
+    runtime.setMatterPointer({ x: 0, y: 0 });
+    let peak = 0;
+    for (let i = 0; i < 240; i++) {
+      runtime.update(1 / 60, i / 60);
+      peak = Math.max(peak, formOf(runtime).liquidAmount);
+    }
+    expect(runtime.matterTrigger).toBeGreaterThan(0.95);
+    expect(peak).toBe(0);
+    runtime.dispose();
+  });
+
+  it('still melts into Liquid when Liquid is the chosen Form', () => {
+    const runtime = matterRuntime();
+    runtime.applyComposition(composition('sphere', low({ form: 'solid' })));
+    runtime.updateMatter(1 / 60, 0);
+    runtime.applyComposition(composition('sphere', low({ form: 'liquid' })));
+    for (let i = 0; i < 180; i++) runtime.updateMatter(1 / 60, i / 60);
+    expect(formOf(runtime).liquidAmount).toBe(1);
+    expect(formOf(runtime).uniforms.uForm.value.toArray()).toEqual([0, 1, 0, 1]);
+    expect(runtime.matterState?.form).toBe('liquid');
+    runtime.dispose();
+  });
+
   it('keeps older files valid and rejects an unknown trigger or drive', () => {
     expect(parseMatterSettings({ motion: 'hover' }).drive).toBe('disperse');
     expect(() => parseMatterSettings({ motion: 'shake' })).toThrow();

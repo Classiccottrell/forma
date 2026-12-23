@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import {
-  sampleMatter, seededRandom, createMatterUniforms, createMatterMaterial, FluidPass, matterFormWeights,
+  sampleMatter, seededRandom, createMatterUniforms, createMatterMaterial, FluidPass,
   MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit, type MatterUniforms,
 } from 'cc-webgl/matter';
 import type { MatterSettings } from '../types.js';
 
-const FORM_STATE = { solid: 0, liquid: 1, gas: 2 } as const;
+/** Each Form as weights (Solid, Liquid, Gas). Matter eases between these, not along the
+ * 0..2 Solid-Liquid-Gas axis, so Solid to Gas never passes through Liquid. */
+const FORMS = { solid: [1, 0, 0], liquid: [0, 1, 0], gas: [0, 0, 1] } as const;
 const DENSITY = { low: 25_000, medium: 60_000, high: 120_000 } as const;
 /** Gas draws this many times the chosen count, at a finer size. */
 const GAS_EXTRA = 1.6;
@@ -57,7 +59,7 @@ export class MatterLayer {
   private sampledFor: { geometry: THREE.BufferGeometry; density: number; version: number } | null = null;
   private geometryVersion = 0;
   private resampleAt = 0;
-  private formNow = 0;
+  private formW: number[] = [1, 0, 0];
   private disperseNow = 0;
   private loopT = 0;
   private elapsed = 0;
@@ -206,7 +208,7 @@ void main() {
       this.crack.uHoleMode.value = 0;
       return;
     }
-    if (!wasActive) this.formNow = FORM_STATE[this.settings.form]; // appear in place, don't ease in from Solid
+    if (!wasActive) this.formW = [...FORMS[this.settings.form]]; // appear in place, don't ease in from Solid
     const u = this.uniforms;
     u.uStrength.value = this.settings.strength;
     u.uReachK.value = 1 / (this.settings.radius * this.settings.radius);
@@ -236,7 +238,7 @@ void main() {
   /** What the form is doing right now: Disperse 0..1 and the Form it is nearest. */
   get state(): { disperse: number; form: MatterSettings['form'] } | null {
     if (!this.settings) return null;
-    return { disperse: this.disperseNow, form: this.formNow < 0.5 ? 'solid' : this.formNow < 1.5 ? 'liquid' : 'gas' };
+    return { disperse: this.disperseNow, form: (['solid', 'liquid', 'gas'] as const)[this.formW.indexOf(Math.max(...this.formW))]! };
   }
 
   restartLoop(): void {
@@ -298,11 +300,13 @@ void main() {
     }
     const drivesForm = triggered && s.drive === 'form';
     this.disperseNow = triggered && !drivesForm ? this.triggerNow : s.disperse;
-    const target = drivesForm ? FORM_STATE[s.form] * this.triggerNow : FORM_STATE[s.form];
-    // A trigger already eases; Form changes from the panel ease here.
-    this.formNow = drivesForm ? target : this.formNow + (target - this.formNow) * Math.min(1, dt * 3);
-    if (Math.abs(target - this.formNow) < 0.01) this.formNow = target; // arrive exactly: a sliver of Liquid would leave its surface on
-    const w = matterFormWeights(this.formNow);
+    // A trigger already eases, from Solid toward the chosen Form; Form changes from the
+    // panel ease here, weight by weight, so Solid to Gas never passes through Liquid.
+    const t = drivesForm ? this.triggerNow : 1;
+    const to = FORMS[s.form].map((e, i) => e * t + (i ? 0 : 1 - t));
+    this.formW = this.formW.map((v, i) => drivesForm ? to[i]! : v + (to[i]! - v) * Math.min(1, dt * 3));
+    if (this.formW.every((v, i) => Math.abs(to[i]! - v) < 0.01)) this.formW = to; // arrive exactly: a sliver of Liquid would leave its surface on
+    const [solid, liquid, gas] = this.formW as [number, number, number];
     const d = this.disperseNow;
 
     this.renderer.getSize(this.size);
@@ -312,13 +316,13 @@ void main() {
     u.uAspect.value = this.size.x / Math.max(this.size.y, 1);
     this.renderer.getDrawingBufferSize(this.crack.uBuf.value);
     u.uTime.value = this.reducedMotion ? 0 : elapsed;
-    u.uState.value = this.formNow;
+    u.uForm.value.set(solid, liquid, gas, 1);
     // Gas should still read as the chosen object through the middle of a
     // transition. The particle shader's outward spread is strong enough that
     // a linear Disperse value turns every shape into the same full-frame haze
     // around 0.5. Delay only its *visual* spread; the authored value, trigger,
     // page-current state and the fully dispersed end state stay unchanged.
-    u.uDisperse.value = d * (1 - w.gas) + d * d * w.gas;
+    u.uDisperse.value = d * (1 - gas) + d * d * gas;
     u.uPointer.value.copy(this.pointer);
     u.uPush.value += ((this.pointerActive && !this.reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
     const cursor = this.reducedMotion ? 'off' : s.cursor;
@@ -341,19 +345,19 @@ void main() {
     }
 
     // Solid cracks away over the first third of Disperse; changing Form dissolves it too.
-    this.crack.uBreak.value = Math.min(1.2, Math.max((d / 0.33) * 1.2, (1 - w.solid) * 1.2));
+    this.crack.uBreak.value = Math.min(1.2, Math.max((d / 0.33) * 1.2, (1 - solid) * 1.2));
 
     const density = DENSITY[s.density];
-    const drawn = Math.round(density * (1 + (GAS_EXTRA - 1) * w.gas));
+    const drawn = Math.round(density * (1 + (GAS_EXTRA - 1) * gas));
     this.points.geometry.setDrawRange(0, drawn);
-    this.points.visible = !this.fluid || w.liquid < 0.995;
+    this.points.visible = !this.fluid || liquid < 0.995;
     const gain = Math.sqrt(25_000 / drawn);
-    u.uOpacity.value = gain * (0.035 + 0.2 * Math.max(Math.min(1, d * 2.5), w.gas * 0.8)) * (1 + w.gas * d * 0.5);
+    u.uOpacity.value = gain * (0.035 + 0.2 * Math.max(Math.min(1, d * 2.5), gas * 0.8)) * (1 + gas * d * 0.5);
     if (this.fluid) {
-      this.fluid.enabled = w.liquid > 0.01;
-      this.fluid.mix = w.liquid;
+      this.fluid.enabled = liquid > 0.01;
+      this.fluid.mix = liquid;
       this.fluid.time = u.uTime.value;
-      this.fluid.shimmer = w.liquid * Math.sin(Math.PI * d);
+      this.fluid.shimmer = liquid * Math.sin(Math.PI * d);
     }
   }
 
@@ -364,7 +368,7 @@ void main() {
 
   /** 0..1: how far the form has gone to gas (Gas weight × Disperse; 0 while matter is off). */
   get gasAmount(): number {
-    return this.settings ? matterFormWeights(this.formNow).gas * this.disperseNow : 0;
+    return this.settings ? this.formW[2]! * this.disperseNow : 0;
   }
 
   /** 0..1: how much of the solid surface is left (1 while matter is off). */
@@ -373,7 +377,7 @@ void main() {
   }
 
   get liquidAmount(): number {
-    return this.settings ? matterFormWeights(this.formNow).liquid : 0;
+    return this.settings ? this.formW[1]! : 0;
   }
 
   get poolFloor(): number { return FLOOR * FRAMED_RADIUS; }

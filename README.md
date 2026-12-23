@@ -2,6 +2,7 @@
 
 Typed shape/material/texture/environment/effect composition engine built on `cc-webgl`.
 Architecture: see `.architect-blueprint.md`.
+Cinematic roadmap and specs: [`docs/cinematic/`](docs/cinematic/README.md).
 
 The product app uses `cc-webgl`'s `FrameScheduler` for its single render loop;
 the scheduler pauses hidden tabs and clamps post-background delta time.
@@ -12,6 +13,12 @@ the scheduler pauses hidden tabs and clamps post-background delta time.
 npm install   # cc-webgl consumed as file:../cc-webgl; three pinned to ^0.185.1
 cd app && npm install   # editor product app — its own package.json, React + forma (file:..)
 ```
+
+Deploys build cc-webgl at the commit in `package.json`'s `ccWebgl.ref`, not the tip of
+its `main`. Check out that commit in `../cc-webgl` (and run its `npm run build`) so local
+work matches the live site. To take a newer cc-webgl, bump the ref in a Forma pull
+request and refresh the preset captures (`npm run presets:capture` in `app/`), since the
+capture gate treats a new ref as a render change.
 
 ## Scripts (library — `Projects/Forma/`)
 

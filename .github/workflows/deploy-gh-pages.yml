@@ -13,6 +13,11 @@
 # cc-webgl must sit next to forma/ in the workspace, and its gitignored dist/
 # must be built before forma's `npm ci` / build can resolve it.
 #
+# cc-webgl is pinned: the checkout uses the commit in package.json's ccWebgl.ref,
+# not the tip of cc-webgl main, so a cc-webgl merge reaches the live site only when
+# Forma bumps that ref in a pull request of its own. The daily run below still picks
+# up linefield changes; it no longer picks up cc-webgl ones.
+#
 # Verified locally: root build, then FORMA_BASE=/forma/ app build served with
 # `vite preview --base /forma/` loads headless (homepage and the /forma/editor
 # route) with zero 4xx, zero console errors, and a rendering WebGL canvas.
@@ -63,9 +68,20 @@ jobs:
         with:
           path: forma
           persist-credentials: false
+      - name: Read the pinned cc-webgl commit
+        id: cc-webgl-pin
+        working-directory: forma
+        run: |
+          ref=$(node -p "require('./package.json').ccWebgl.ref")
+          if ! [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=cc-webgl pin missing::package.json ccWebgl.ref must be a full 40-character cc-webgl commit, got '$ref'."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: Classiccottrell/cc-webgl
+          ref: ${{ steps.cc-webgl-pin.outputs.ref }}
           path: cc-webgl
           # Secret while cc-webgl is private; default token once it is public.
           token: ${{ secrets.CC_WEBGL_TOKEN || github.token }}
