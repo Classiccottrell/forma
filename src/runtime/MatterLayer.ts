@@ -129,7 +129,13 @@ export class MatterLayer {
     tagged.__formaMatter = true;
     const u = this.uniforms;
     const crack = this.crack;
-    material.onBeforeCompile = (shader) => {
+    const previousCompile = material.onBeforeCompile;
+    // Three's default key reads the hook we replace. Custom keys can change at runtime.
+    const previousKey = material.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey
+      ? () => previousCompile.toString()
+      : material.customProgramCacheKey.bind(material);
+    material.onBeforeCompile = (shader, renderer) => {
+      previousCompile.call(material, shader, renderer);
       Object.assign(shader.uniforms, crack, {
         uPointer: u.uPointer, uAspect: u.uAspect, uPush: u.uPush, uStrength: u.uStrength, uReachK: u.uReachK, uTrail: u.uTrail,
       });
@@ -154,7 +160,6 @@ void main() {
     if(h*uStrength>.24+.1*wob+.05*matterHash(f)) discard;
   }`);
     };
-    const previousKey = material.customProgramCacheKey.bind(material);
     material.customProgramCacheKey = () => `${previousKey()}|forma-matter`;
     material.needsUpdate = true;
   }
@@ -406,7 +411,8 @@ void main() {
         a.setXYZ(i, (a.getX(i) - bs.center.x) / r, (a.getY(i) - bs.center.y) / r, (a.getZ(i) - bs.center.z) / r);
       }
     }
-    if (fill.mode === 'center') {
+    // Optics plates are separate thin shells. Pulling samples inward bridges the gaps.
+    if (fill.mode === 'center' && !src.geometry.hasAttribute('optics')) {
       // A third of the particles move part-way toward the centre (same spread as the
       // normal push: most stay near the surface).
       const pos = g.getAttribute('position') as THREE.BufferAttribute;

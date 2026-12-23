@@ -48,7 +48,9 @@ body {
 .app-shell {
   position: relative;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
+  overflow: clip;
   display: flex;
 }
 
@@ -63,9 +65,10 @@ body {
   inset: 0;
   overflow: hidden;
   background: #11131a;
-  transition: inset .25s ease, width .25s ease, height .25s ease;
+  transition-property: none;
 }
 .preview-frame:not(.preview-frame-object) {
+  container-type: size;
   top: 112px;
   bottom: 94px;
   left: 24px;
@@ -91,7 +94,6 @@ body {
   margin: auto;
   border-radius: 26px !important;
 }
-.preview-frame-landing { container-type: inline-size; }
 .app-shell[data-panel-collapsed='true'] .preview-frame-mobile { width: min(350px, calc(100vw - 48px)); }
 .preview-foreground {
   position: absolute;
@@ -116,17 +118,44 @@ body {
   .preview-frame-landing .preview-foreground { left: 8%; bottom: 8%; width: 84%; }
   .preview-frame-landing .preview-foreground h2 { font-size: clamp(30px, 7cqw, 42px); }
 }
+@container (max-height: 470px) {
+  .context-preview .preview-foreground { bottom: 6%; }
+  .context-preview .preview-foreground h2 { margin: 8px 0; font-size: clamp(20px, 8cqh, 30px); }
+  .context-preview .preview-foreground p { display: none; }
+  .preview-cta { padding: 6px 0; }
+}
+@container (max-height: 245px) {
+  .preview-cta { display: none; }
+}
 .context-toolbar {
   position: absolute;
   top: 72px;
   left: 24px;
   z-index: 6;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   color: var(--text-dim);
   font: 11px var(--mono);
 }
+.app-shell[data-panel-collapsed='false'] .context-toolbar { max-width: calc(100vw - 400px); }
+.context-toolbar .cinematic-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  font-size: inherit;
+  border-radius: var(--radius-sm);
+}
+.cinematic-toggle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.cinematic-toggle[aria-pressed='true']::before { background: currentColor; }
 .context-toolbar > label { text-transform: uppercase; letter-spacing: .1em; }
 .context-toolbar select, .context-copy-editor summary {
   padding: 8px 10px;
@@ -139,7 +168,7 @@ body {
 .context-copy-editor summary { cursor: pointer; }
 .context-copy-fields {
   position: absolute;
-  top: 42px;
+  top: calc(100% + 8px);
   left: 0;
   width: min(320px, calc(100vw - 48px));
   display: grid;
@@ -184,6 +213,14 @@ body {
 .topbar > * {
   pointer-events: auto;
 }
+.composition-actions {
+  display: flex;
+  gap: inherit;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.composition-actions > *, .panel-collapse-btn { flex: none; }
 
 /* The editor's regions are display: contents, so their children keep laying out
    against the app shell exactly as before the landmarks went in. */
@@ -428,6 +465,7 @@ textarea:focus-visible {
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-2);
 }
+[data-shape-filter='optics'] ~ .picker-grid { grid-template-columns: repeat(2, 1fr); }
 .picker-cell {
   min-height: 104px;
   border-radius: var(--radius-md);
@@ -487,6 +525,7 @@ textarea:focus-visible {
 .picker-thumb[data-id='plastic']::after { background: linear-gradient(145deg, #a9c8ff, #3975ff 52%, #163b98); }
 .picker-thumb[data-id='ceramic']::after { background: #e7d7c8; box-shadow: inset -8px -6px 10px rgba(79, 47, 33, .22), 0 4px 9px rgba(0,0,0,.35); }
 .picker-thumb[data-id='holographic']::after { background: linear-gradient(120deg, #ff9ed8, #b8a1ff 35%, #6ff5d4 68%, #fff1a0); }
+.picker-thumb[data-id='optics']::after { background: radial-gradient(ellipse at 34% 30%, #eaffff, #0bffe5 9%, #021aa8 35%, #070a25 57%, #ff4a0a 67%, #160822 78%); }
 .picker-thumb[data-id='toon']::after { background: linear-gradient(180deg, #ffe0a6 0 32%, #ff8f5a 33% 66%, #a94335 67%); }
 .picker-thumb[data-id='carbon']::after { background: repeating-linear-gradient(45deg, #252a34 0 4px, #090b10 4px 8px), repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 4px, transparent 4px 8px); background-blend-mode: screen; }
 .picker-thumb[data-id='velvet']::after { background: radial-gradient(circle at 30% 25%, #d45b7e, #7e1738 58%, #3f0b22); }
@@ -692,6 +731,9 @@ textarea:focus-visible {
   max-width: calc(100vw - 32px);
   pointer-events: none;
 }
+.app-shell[data-panel-collapsed='false'] .toolbelt {
+  max-width: calc(100vw - 392px);
+}
 .toolbelt button,
 .toolbelt input,
 .toolbelt label {
@@ -788,28 +830,54 @@ textarea:focus-visible {
   font: 11px var(--mono);
 }
 
-/* Mobile / narrow viewports — M3 item 4. Panel goes full-width and slides fully
-   off-screen when collapsed; topbar wraps instead of overflowing. */
+/* Leave the panel toggle within reach as the other actions scroll. */
+@media (max-width: 1060px), (max-height: 600px), (pointer: coarse) {
+  .onboarding-hint { display: none; }
+}
+/* Give the wrapped controls their own rows, leaving the rest for the live page. */
+@media (max-width: 1200px), (max-height: 600px) {
+  .context-preview {
+    position: absolute;
+    inset: 72px 376px 16px 16px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  [data-panel-collapsed='true'] .context-preview { right: 16px; }
+  .context-preview :is(.context-toolbar, .toolbelt) { position: relative; inset: auto; justify-self: start; }
+  .context-preview .preview-frame:not(.preview-frame-object) {
+    position: relative;
+    inset: 0;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .preview-frame-card { max-width: 480px; max-height: 480px; }
+  .preview-frame-mobile { max-width: 350px; max-height: 650px; }
+}
+@media (max-height: 540px) {
+  .toolbelt { flex-wrap: nowrap; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+  .toolbelt > * { flex: none; }
+}
+@media (max-width: 885px) {
+  .context-toolbar label[for='preview-context'] { display: none; }
+}
 @media (max-width: 640px) {
-  .context-toolbar { top: 64px; left: 12px; right: 12px; flex-wrap: wrap; }
-  .preview-frame:not(.preview-frame-object) { left: 12px; right: 12px !important; top: 112px; bottom: 150px; }
-  .preview-frame-card { width: min(420px, calc(100vw - 24px)); height: min(420px, calc(100vh - 262px)); min-width: 0; min-height: 0; }
-  .preview-frame-mobile { width: min(350px, calc(100vw - 24px)); height: min(580px, calc(100vh - 262px)); min-width: 0; min-height: 0; }
+  .context-toolbar { top: 64px; left: 12px; right: 12px; gap: 6px; }
+  .context-toolbar select { padding-inline: 6px; }
+  #preview-context { field-sizing: content; }
+  .toolbelt { gap: 6px; }
+  .toolbelt .btn { padding-inline: 9px; font-size: 11px; }
+  .app-shell .context-preview { inset: 60px 12px 16px; gap: 6px; }
+  .context-copy-editor summary { padding-block: 6px; }
+  .preview-frame-card { max-width: 420px; max-height: 420px; }
+  .preview-frame-mobile { max-height: 580px; }
   .preview-foreground h2 { font-size: clamp(30px, 8vw, 48px); }
-  /* One row that scrolls sideways, instead of a wrapped block of buttons that covers
-     the panel. */
   .topbar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
     gap: 8px;
     padding: 10px 12px;
-    scrollbar-width: none;
-  }
-  .topbar::-webkit-scrollbar {
-    display: none;
-  }
-  .topbar > * {
-    flex: 0 0 auto;
   }
   .brand {
     margin-right: 4px;
@@ -823,12 +891,8 @@ textarea:focus-visible {
     width: 100%;
     padding-top: 16px;
   }
-  .app-shell:has(.control-panel:not(.collapsed)) .toolbelt {
+  .app-shell[data-panel-collapsed='false'] :is(.toolbelt, .context-toolbar) {
     display: none;
-  }
-  .onboarding-hint {
-    bottom: 60px;
-    font-size: 10px;
   }
 }
 

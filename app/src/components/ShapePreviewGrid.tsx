@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { optionTabIndex, useOptionKeys } from './optionKeys';
 import * as THREE from 'three';
-import { shapeRegistry } from 'forma';
+import { applyFraming, computeFraming, DEFAULT_SUBJECT_RADIUS, fovForLens, materialRegistry, shapeRegistry } from 'forma';
+import { cinematicStudy } from 'forma/content';
 import type { ShapeCreateContext } from 'forma';
 import type { DefinitionPickerEntry } from './DefinitionPicker';
 
 interface ShapePreviewGridProps {
   entries: DefinitionPickerEntry[];
   selectedId: string;
+  cinematic?: boolean;
   onSelect(id: string): void;
 }
 
 /** One renderer serves every visible cell; failed captures leave the CSS preview in place. */
-export function ShapePreviewGrid({ entries, selectedId, onSelect }: ShapePreviewGridProps) {
+export function ShapePreviewGrid({ entries, selectedId, onSelect, cinematic }: ShapePreviewGridProps) {
   const [previews, setPreviews] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -27,9 +29,10 @@ export function ShapePreviewGrid({ entries, selectedId, onSelect }: ShapePreview
         preserveDrawingBuffer: true,
         powerPreference: 'low-power',
       });
-      renderer.setSize(64, 64, false);
+      const side = cinematic ? 96 : 64;
+      renderer.setSize(side, side, false);
       renderer.setPixelRatio(1);
-      renderer.setClearColor(0x000000, 0);
+      renderer.setClearColor(cinematic ? 0x05060c : 0x000000, cinematic ? 1 : 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
 
       const scene = new THREE.Scene();
@@ -41,37 +44,54 @@ export function ShapePreviewGrid({ entries, selectedId, onSelect }: ShapePreview
       fill.position.set(-4, 1, 2);
       scene.add(fill);
       const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
-      const material = new THREE.MeshStandardMaterial({ color: 0xe6e0d6, roughness: 0.48, metalness: 0.02 });
+      const finish = cinematic ? materialRegistry.require('optics') : undefined;
+      const resources: { dispose(): void }[] = [];
+      const registry = { track: (resource: THREE.Material | THREE.BufferGeometry) => resources.push(resource) } as unknown as ShapeCreateContext['registry'];
+      const material = finish
+        ? finish.create(finish.defaultParameters, { registry })
+        : new THREE.MeshStandardMaterial({ color: 0xe6e0d6, roughness: 0.48, metalness: 0.02 });
+      const sharedCount = resources.length;
 
       for (const entry of entries) {
-        const geometries: THREE.BufferGeometry[] = [];
-        const resources = { track(resource: THREE.BufferGeometry) { geometries.push(resource); } };
         let mesh: THREE.Mesh | undefined;
         try {
           const definition = shapeRegistry.require(entry.id);
-          const geometry = definition.create(definition.defaultParameters as never, { registry: resources as unknown as ShapeCreateContext['registry'] });
+          const study = cinematic ? cinematicStudy(entry.id) : undefined;
+          const geometry = definition.create(study?.composition.shapeParams ?? definition.defaultParameters, { registry });
           geometry.computeBoundingSphere();
           const sphere = geometry.boundingSphere;
           if (!sphere || !Number.isFinite(sphere.radius) || sphere.radius <= 0) throw new Error('invalid preview bounds');
           mesh = new THREE.Mesh(geometry, material);
-          mesh.position.copy(sphere.center).multiplyScalar(-1);
           scene.add(mesh);
-          const distance = Math.max(sphere.radius * 2.7, 0.5);
-          camera.position.set(distance * 0.72, distance * 0.48, distance);
+          if (study?.shot && finish) {
+            const shot = study.shot;
+            finish.update?.(material, study.composition.materialParams);
+            mesh.scale.setScalar(DEFAULT_SUBJECT_RADIUS / sphere.radius);
+            camera.fov = fovForLens(shot.lensMm);
+            camera.position.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - shot.elevation), THREE.MathUtils.degToRad(shot.azimuth));
+            applyFraming(camera, scene.position, side, side, computeFraming(camera.fov, side, side, shot));
+          } else {
+            const front = definition.category === 'optics';
+            const distance = Math.max(sphere.radius * (front ? 4.4 : 2.7), 0.5);
+            if (front) camera.position.set(0, 0, distance);
+            else camera.position.set(distance * 0.72, distance * 0.48, distance);
+            camera.near = Math.max(0.01, distance - sphere.radius * 2);
+            camera.far = distance + sphere.radius * 2;
+            camera.updateProjectionMatrix();
+          }
+          mesh.position.copy(sphere.center).multiplyScalar(-mesh.scale.x);
           camera.lookAt(0, 0, 0);
-          camera.near = Math.max(0.01, distance - sphere.radius * 2);
-          camera.far = distance + sphere.radius * 2;
-          camera.updateProjectionMatrix();
           renderer.render(scene, camera);
           next[entry.id] = renderer.domElement.toDataURL('image/png');
         } catch {
           // CSS thumbnail remains the safe fallback for unsupported/custom shapes.
         } finally {
           if (mesh) scene.remove(mesh);
-          for (const geometry of geometries) geometry.dispose();
+          for (const geometry of resources.splice(sharedCount)) geometry.dispose();
         }
       }
-      material.dispose();
+      if (!finish) material.dispose();
+      for (const resource of resources) resource.dispose();
     } catch {
       // WebGL can be unavailable in Safari privacy mode, tests, or low-power embeds.
     } finally {
@@ -81,7 +101,7 @@ export function ShapePreviewGrid({ entries, selectedId, onSelect }: ShapePreview
 
     if (!disposed) setPreviews(next);
     return () => { disposed = true; };
-  }, [entries.map((entry) => entry.id).join('|')]);
+  }, [cinematic, entries.map((entry) => entry.id).join('|')]);
 
   const gridRef = useRef<HTMLDivElement>(null);
   const onKeyDown = useOptionKeys(gridRef);

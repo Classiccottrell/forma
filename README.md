@@ -24,27 +24,33 @@ capture gate treats a new ref as a render change.
 
 - `npm run dev` — serves `harness/` (live switching UI, JSON round-trip, PNG export, embed-code, leak-check button + HUD) at the printed localhost URL.
 - `npm run build` — emits the library plus versioned `dist/forma.browser.v<package-version>.js` IIFE. Run this before `app/`'s typecheck/build — the app resolves `forma`/`forma/content` through `dist/` in production (dev mode aliases straight to `src/` for iteration speed, see `app/vite.config.ts`).
-- `npm test` — vitest (happy-dom, logic-only, no WebGL). Includes a ≥50-cycle leak-check run (`tests/leak-check.test.ts`) against a stratified 360-combo sample of the content set (31 shapes × 20 materials × 6 environments, H3 scale — a full cartesian product is 3720 combos, too slow to cycle repeatedly), asserting the merged `FormaRuntime.report()` total returns to its post-warm-up baseline every cycle. `svg-extrude` is excluded from the leak-check/smoke-test shape lists (happy-dom's `DOMParser` doesn't support `image/svg+xml`); it's covered instead by headless-browser Playwright checks. `tests/content-smoke.test.ts` separately guards that every shape/material/texture creates cleanly from its own defaults.
+- `npm test` runs Vitest in happy-dom. The leak check samples 360 combinations and verifies that `FormaRuntime.report()` returns to its baseline across at least 50 cycles. The smoke tests create registered shapes, materials and textures from their defaults.
 - `npm run typecheck` — `src/` only.
 - `npm run typecheck:harness` — `harness/` (excluded from the published package, mirrors `cc-webgl/example/`).
 
 ## Scripts (product app — `Projects/Forma/app/`)
 
 - `npm run dev` — Vite dev server for the real editor UI (`ControlPanel`, `Viewport` with orbit/auto-spin, PNG export, Copy Code). Requires the library's own `npm install` to have run first (sibling `node_modules`).
-- `npm run build` — `tsc --noEmit && vite build`; requires the library's `npm run build` to have run first so `forma`'s `dist/` exists for the production resolve path.
+- `npm run build` checks preset captures and types before building with Vite. Build the library first and [refresh captures](app/README.md) when the renderer changes.
 - `npm run typecheck` — `app/` only.
 
 `app/` is a separate consumer of the published `forma` package (`"forma": "file:.."` in `app/package.json`) — `src/` itself stays framework-agnostic, no React dependency inside the library.
 
 ### Current H3 roadmap status
 
-The catalog is 30 shapes, 21 materials, 8 textures, 11 environments and 9 effects, which
-meets the H3 targets. The reference-driven slices are in: All/Solid/Flat/Yours shape
-filters; Material Library/Settings views with surface presets and a Physical Studio
-material; environment strength, rotation, light colour/intensity and a directional-light
-pad; ordered Texture → Colour → Finish effect stages, including Bloom, Colour Grade and
-Film Grain; backdrops, floor shadow, lens/turn/tilt/zoom; and undo/redo. SVG upload was
-dropped on 2026-11-09; files saved with an uploaded SVG open on Card.
+The local, unreleased `feat/cinematic-studio` branch has 34 shapes, 22 materials,
+8 textures, 14 environments, 9 effects and 18 presets. **All** keeps the original
+30 shapes first, followed by Ribbon Knot, Wave Frames, Iris Stack and Orbit Rings.
+The four sculptures are also under **Solid** and **Optics**.
+
+Choose **Cinematic** beside **Open a study** to browse matching finishes and camera
+shots for all 34 shapes. **Undo** restores the previous look and view. Choosing a
+preset normally leaves the camera alone until you select **Use its shot**.
+See the [editor guide](app/README.md) for direct links and editing controls.
+
+The editor also includes Physical Studio, surface presets, directional lighting,
+Texture → Colour → Finish effects, camera controls, floor shadows and undo/redo.
+Files saved with a retired SVG upload open on Card.
 
 Live at https://classiccottrell.github.io/forma/. Current milestone: V2 — Matter: shapes
 that can hold their form, run like liquid or come apart like gas, inside haze and
@@ -95,10 +101,10 @@ when its environment is chosen; the homepage and the default editor never reques
 
 - **Search** (`ControlPanel`'s search box) filters shape/material/texture/environment/effect picker grids live; a section with a match auto-expands while searching, without disturbing the user's manual collapse/expand state.
 - **Keyboard shortcut**: `H` toggles the control panel. Inert while a text input/textarea/select/contenteditable has focus (for example the search box) and requires no modifier keys (so it never collides with a browser/OS shortcut).
-- **Reset actions**: "↺ Reset" (topbar) restores the default sphere/matte/studio composition; "⌂ Reset view" (viewport toolbelt) restores the default camera orbit — including clearing residual OrbitControls damping momentum, which `OrbitControls.reset()` alone does not do (see code comment in `app/src/components/Viewport.tsx`).
-- **Mobile**: panel defaults collapsed under 640px width, goes full-width when opened; topbar wraps; OrbitControls' built-in touch handling drives orbit/zoom.
+- **Reset composition** restores Chrome Soft Blob on Gradient Sky. **Reset view** restores the starting camera for the active shot and clears orbit momentum.
+- **Mobile** opens with the panel collapsed at widths up to 640px. The panel toggle stays visible while the other actions scroll sideways. Drag to orbit and pinch to zoom.
 - **`prefers-reduced-motion`**: auto-spin toggle is disabled outright when the OS preference is set (`app/src/hooks/useReducedMotion.ts`).
-- **Onboarding**: a small dismissible hint ("drag to orbit…") shows on first load only, tracked via `localStorage`.
+- **Onboarding** shows a dismissible hint on roomy desktop screens outside close shots. The browser remembers dismissal in `localStorage`.
 - Verification: `app/e2e/verify-m3.mjs` is a real headless-Playwright script (not a checked-in test framework — no e2e harness existed before this pass) covering all six items above. Run `npm run dev -- --port 5183 --strictPort` in `app/`, then `node e2e/verify-m3.mjs` in a second shell.
 
 ## Deployment
@@ -134,14 +140,9 @@ run's logs.
   no WebGL1 fallback. Any evergreen desktop/mobile browser with WebGL2 works.
 - **Mobile**: verified working in M3 (touch orbit/zoom via OrbitControls,
   responsive collapsed panel under 640px — see "Editor UX (M3)" above).
-- **Bundle size**: `app/`'s production build is a single ~812 KB JS chunk
-  (~219 KB gzipped), which triggers Vite/Rollup's default >500KB chunk-size
-  warning. This is a single-page tool with one route and no lazy-loadable
-  sub-pages — the whole app *is* "above the fold." Code-splitting (dynamic
-  `import()`, `manualChunks`) would add complexity (loading states, waterfall
-  requests) for a tool where the user already waits once on first load and
-  then interacts entirely client-side with no navigation. Treated as an
-  explicit non-goal, not deferred work.
+- **Bundle size** is checked with `npm run check:bundle` in `app/`. The editor
+  loads separately from the homepage. Saving a context preview loads another
+  small chunk. See [app release checks](app/README.md) for the combined limits.
 
 ## Contributing
 

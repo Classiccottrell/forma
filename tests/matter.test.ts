@@ -222,6 +222,19 @@ describe('matter layer', () => {
     expect(runtime.scene.children.some((o) => o instanceof THREE.Points)).toBe(false);
   });
 
+  it('leaves the central opening of the orbit rings empty, even with a matte finish', () => {
+    const runtime = matterRuntime();
+    runtime.applyComposition(composition('orbit-rings', low()));
+    runtime.updateMatter(1 / 60, 0);
+    const pos = runtime.getMatterGeometry().getAttribute('position');
+    const point = new THREE.Vector3();
+    let nearest = Infinity;
+    for (let i = 0; i < pos.count; i++) nearest = Math.min(nearest, point.fromBufferAttribute(pos, i).length());
+    // The smallest ring's inner radius is 0.381, the outermost ring's radius is 2.41.
+    expect(nearest).toBeGreaterThan(0.15);
+    runtime.dispose();
+  });
+
   const shapeIds = shapeRegistry.list().map((d) => d.id);
   it.each(shapeIds)('%s: particles are finite and stay inside the shape', (shapeId) => {
     const runtime = matterRuntime();

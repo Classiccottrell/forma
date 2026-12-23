@@ -182,10 +182,8 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
     const h = Math.min(maxSide, Math.round(pngHeight * scale));
     setStatus({ text: 'Rendering…' });
     try {
-      const blob = await exportPNG(
-        { renderer: scene.renderer, scene: scene.scene, camera: scene.camera, composer: scene.composer, framing: scene.framing },
-        { width: w, height: h, transparentBackground: transparent },
-      );
+      // The live getter resolves framing after the exporter removes the camera move.
+      const blob = await exportPNG(scene, { width: w, height: h, transparentBackground: transparent });
       download(blob, `forma-${w}x${h}.png`);
       setStatus({ text: `Exported a ${w}×${h} PNG${w < width * scale || h < pngHeight * scale ? ` (capped at ${maxSide} px, this device's limit)` : ''}.` });
     } catch (err) {

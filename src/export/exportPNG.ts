@@ -61,6 +61,7 @@ function renderExport(target: ExportPNGTarget, opts: ExportPNGOptions): Promise<
   const prevQuaternion = camera.quaternion.clone();
   const prevZoom = camera.zoom;
   const prevBackground = scene.background;
+  const prevClearAlpha = renderer.getClearAlpha();
   const prevView = camera.view ? { ...camera.view } : null;
 
   const targetW = width ?? prevWidth;
@@ -72,6 +73,7 @@ function renderExport(target: ExportPNGTarget, opts: ExportPNGOptions): Promise<
 
   const restore = () => {
     scene.background = prevBackground;
+    if (transparentBackground) renderer.setClearAlpha(prevClearAlpha);
     if (resizing) {
       renderer.setPixelRatio(prevPixelRatio);
       renderer.setSize(prevSize.x, prevSize.y, false);
@@ -103,6 +105,8 @@ function renderExport(target: ExportPNGTarget, opts: ExportPNGOptions): Promise<
       applyFraming(camera, new THREE.Vector3(), targetW, targetH, computeFraming(camera.fov, targetW, targetH, exportFraming));
     }
 
+    // RenderPass clears before rendering the scene, so the previous solid backdrop can still be bound.
+    if (transparentBackground) renderer.setClearAlpha(0);
     if (composer) composer.render();
     else renderer.render(scene, camera);
 

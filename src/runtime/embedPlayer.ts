@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Composition } from '../types.js';
-import { FormaRuntime } from './FormaRuntime.js';
+import { FormaRuntime, hasOpticsMotion } from './FormaRuntime.js';
 import { replaceRetiredShape } from './retiredShapes.js';
 import { createFormaScene, type FormaScene } from '../scene/createFormaScene.js';
 import { DEFAULT_FRAMING_FILL } from '../scene/framing.js';
@@ -68,6 +68,7 @@ export interface FormaEmbed {
 export function embedForma(el: HTMLElement, composition: Composition, options: EmbedPlayerOptions = {}): FormaEmbed {
   const view = options.view ?? {};
   const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const turnable = composition.materialId === 'optics' && !composition.matter && !el.hasAttribute('data-forma-composed');
   let formaScene: FormaScene | null = null;
   let runtime: FormaRuntime | null = null;
   let bridge: PageBridge | null = null;
@@ -78,6 +79,8 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
   let last = 0;
   let elapsed = 0;
   let spinAngle = THREE.MathUtils.degToRad(view.azimuth ?? 0);
+  let tilt = view.elevation ?? 0;
+  let drag: PointerEvent | null = null;
   let resolveReady!: () => void;
   let rejectReady!: (error: unknown) => void;
   const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
@@ -95,7 +98,7 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
       scene.setFramingPlacement({ fill: (view.fill ?? DEFAULT_FRAMING_FILL) * (1 + push) });
     }
     const angle = spinAngle + THREE.MathUtils.degToRad(off.azimuth);
-    const elevation = THREE.MathUtils.degToRad(Math.max(-80, Math.min(80, (view.elevation ?? 0) + off.elevation)));
+    const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(tilt + off.elevation, -80, 80));
     const camera = scene.camera;
     const r = Math.max(camera.position.length(), 0.1);
     camera.position.set(r * Math.cos(elevation) * Math.sin(angle), r * Math.sin(elevation), r * Math.cos(elevation) * Math.cos(angle));
@@ -116,7 +119,7 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     elapsed += dt;
     if (composition.matter?.motion === 'scroll') runtime.setMatterScroll(scrollProgress());
     const moving = !!view.move && view.move !== 'none' && !reducedMotion;
-    if (view.spin && !reducedMotion) spinAngle += THREE.MathUtils.degToRad(view.spin) * dt;
+    if (view.spin && !reducedMotion && !drag) spinAngle += THREE.MathUtils.degToRad(view.spin) * dt;
     if (moving || (view.spin && !reducedMotion)) placeCamera(formaScene, moving ? moveOffset(view.move!, elapsed) : AT_REST);
     bridge?.step();
     runtime.update(dt, elapsed);
@@ -130,6 +133,11 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     raf = requestAnimationFrame(frame);
   };
   const halt = () => {
+    if (drag) {
+      const canvas = formaScene?.renderer.domElement;
+      if (canvas?.hasPointerCapture(drag.pointerId)) canvas.releasePointerCapture(drag.pointerId);
+      drag = null;
+    }
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
   };
@@ -159,10 +167,15 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     runtime = new FormaRuntime({
       scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer,
       ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose,
+      presence: hasOpticsMotion(composition),
       textureBaseUrl: base ? new URL('textures/', base).href : undefined,
       environmentBaseUrl: base ? new URL('environments/', base).href : undefined,
     });
     runtime.applyComposition(replaceRetiredShape(composition));
+    if (turnable) {
+      formaScene.renderer.domElement.style.touchAction = 'pan-y pinch-zoom';
+      formaScene.renderer.domElement.style.cursor = 'grab';
+    }
     runtime.setContactShadow(view.shadow ?? { enabled: true, strength: 0.45, softness: 0.5 });
     // The environment has built its reflections and haze tint from the backdrop by now,
     // so dropping it keeps the object lit as in the editor.
@@ -197,9 +210,27 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     mount();
   };
 
+  // The host survives a context restore that replaces the canvas.
+  if (turnable) {
+    listen(el, 'pointerdown', (event) => {
+      const canvas = formaScene?.renderer.domElement;
+      if (!canvas || event.target !== canvas || !event.isPrimary || event.button !== 0) return;
+      canvas.setPointerCapture(event.pointerId);
+      drag = event;
+    });
+    listen(el, 'lostpointercapture', (event) => { if (event.pointerId === drag?.pointerId) drag = null; });
+  }
+
   // Pointer: the matter cursor and the Near/Over triggers.
   listen(el, 'pointermove', (event) => {
     const rect = el.getBoundingClientRect();
+    if (drag && event.pointerId === drag.pointerId && formaScene) {
+      spinAngle -= (event.clientX - drag.clientX) * 5 / Math.max(rect.width, 1);
+      tilt = THREE.MathUtils.clamp(tilt + THREE.MathUtils.radToDeg((event.clientY - drag.clientY) * 5 / Math.max(rect.height, 1)), -80, 80);
+      drag = event;
+      placeCamera(formaScene, view.move && !reducedMotion ? moveOffset(view.move, elapsed) : AT_REST);
+      if (paused) formaScene.render();
+    }
     runtime?.setMatterPointer({ x: ((event.clientX - rect.left) / rect.width) * 2 - 1, y: -((event.clientY - rect.top) / rect.height) * 2 + 1 });
   });
   listen(el, 'pointerleave', () => runtime?.setMatterPointer(null));

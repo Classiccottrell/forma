@@ -149,10 +149,13 @@ generative line-art backgrounds project) on the page, so the two can share a sce
 
 ## Status
 **M0–M4 complete; live at https://classiccottrell.github.io/forma/. Current milestone:
-V2 — Matter (below), which absorbs the R1 review findings. The shape catalog is fixed at
+V2 — Matter (below), which absorbs the R1 review findings. The release baseline remains
 30 shapes (owner decision, 2026-11-08; Bevelled Box and SVG Import removed 2026-11-09).**
 
-Current content: 30 shapes / 21 materials / 8 textures / 10 environments / 9 effects.
+The local, unreleased `feat/cinematic-studio` branch adds four Optics shapes to the
+original 30. It has 34 shapes, 22 materials, 8 textures, 14 environments, 9 effects
+and 18 presets. C3 offers a camera shot with each preset. The separate Cinematic
+control applies a matching look and shot while browsing shapes.
 
 ## V2 — Matter (current)
 

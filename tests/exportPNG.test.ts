@@ -10,6 +10,7 @@ function makeTarget() {
   const originalBackground = new THREE.Color(0x334455);
   scene.background = originalBackground;
   let pixelRatio = 2;
+  let clearAlpha = 1;
   let onEncode: (value: Blob | null) => void = () => {};
   const encodedSizes: Array<[number, number]> = [];
   const renderer = {
@@ -22,6 +23,8 @@ function makeTarget() {
       },
     },
     getPixelRatio: () => pixelRatio,
+    getClearAlpha: () => clearAlpha,
+    setClearAlpha: (value: number) => { clearAlpha = value; },
     getSize: (size: THREE.Vector2) => size.set(100, 50),
     setPixelRatio: (value: number) => { pixelRatio = value; },
     setSize: (width: number, height: number) => {
@@ -44,6 +47,17 @@ function makeTarget() {
 }
 
 describe('exportPNG state restoration', () => {
+  it.each([true, false])('sets the clear alpha before the composer renders (transparent %s)', async (transparentBackground) => {
+    const { target, finish } = makeTarget();
+    let during: number | undefined;
+    target.composer.render = () => { during = target.renderer.getClearAlpha(); };
+    const pending = exportPNG(target, { transparentBackground });
+    expect(during).toBe(transparentBackground ? 0 : 1);
+    expect(target.renderer.getClearAlpha()).toBe(1);
+    finish(new Blob(['png']));
+    await pending;
+  });
+
   it('captures exact image pixels and restores the live state before encoding completes', async () => {
     const { target, originalBackground, sizes, camera, encodedSizes, ratios, finish } = makeTarget();
     const originalPosition = camera.position.clone();

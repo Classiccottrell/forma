@@ -14,17 +14,18 @@ export interface DefinitionPickerProps {
   onSelect(id: string): void;
   filter?: string;
   kind: 'shape' | 'material' | 'texture' | 'environment';
+  cinematic?: boolean;
 }
 
 /** Generic grid of registry entries for one slot — reused for shapes, materials,
  * textures, and environments via a plain data prop. */
-export function DefinitionPicker({ entries, selectedId, onSelect, filter, kind }: DefinitionPickerProps) {
+export function DefinitionPicker({ entries, selectedId, onSelect, filter, kind, cinematic }: DefinitionPickerProps) {
   const visible = filter
     ? entries.filter((e) => e.label.toLowerCase().includes(filter.toLowerCase()) || e.category.toLowerCase().includes(filter.toLowerCase()))
     : entries;
   const gridRef = useRef<HTMLDivElement>(null);
   const onKeyDown = useOptionKeys(gridRef);
-  if (kind === 'shape') return <ShapePreviewGrid entries={visible} selectedId={selectedId} onSelect={onSelect} />;
+  if (kind === 'shape') return <ShapePreviewGrid entries={visible} selectedId={selectedId} onSelect={onSelect} cinematic={cinematic} />;
   const ids = visible.map((e) => e.id);
   return (
     <div className="picker-grid" role="listbox" aria-label={`${kind} options`} ref={gridRef} onKeyDown={onKeyDown}>
