@@ -653,6 +653,7 @@ bootstrap consolidated to a single owned path.
 
 | Date       | Update |
 |------------|--------|
+| 2026-12-23 | Cinematic Studio adds opt-in lighting and camera shots to the original 30 shapes and four Optics sculptures. Surprise me restores the composition and camera together on undo and redo. [Review all 34 renders](app/reviews/2026-12-23-cinematic-studio/contact-sheet.png). |
 | 2026-12-22 | Cinematic C3, stacked on C4: each built-in preset suggests a shot (lens, angle, placement, fill, move) that the editor offers with Use its shot; picking a preset never moves the camera (owner's call). 193/193 tests (1 new). Editor route 267,049 / 270,000 gzip, JavaScript 970,427 / 975,000 ([review](app/reviews/2026-12-22-c3-shots/README.md)). |
 | 2026-12-22 | Cinematic C4, stacked on C2: Drift, Push in, Arc and Rise camera moves in the editor and embeds, looping back to the start, held by a drag, and taken off for exports, previews and saved angles. 192/192 tests (4 new). Editor route 266,558 / 270,000 gzip ([review](app/reviews/2026-12-22-c4-moves/README.md)). |
 | 2026-12-22 | Cinematic C2, stacked on C1: Placement (centre, thirds, golden points), Fill (close, medium, wide) and Angle presets in the Camera section, plus framing guides in the toolbelt. `Framing.anchor` is now relative to the visible area. 188/188 tests (2 new). Editor route 265,889 / 270,000 gzip ([review](app/reviews/2026-12-22-c2-anchors/README.md)). |
