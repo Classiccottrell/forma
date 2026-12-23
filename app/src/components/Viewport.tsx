@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { FormaScene, FrameScheduler } from 'forma';
+import { moveOffset, AT_REST, type CameraMove, type FormaScene, type FrameScheduler, type MoveOffset } from 'forma';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { download } from '../download';
 
@@ -37,9 +37,11 @@ export interface PresentationState {
   /** Where the object sits in the visible area, 0..1 across and down. */
   anchorX: number;
   anchorY: number;
+  /** A slow camera move that loops on top of the user's own pose. */
+  move: CameraMove;
 }
 
-export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5, fill: 0.5, anchorX: 0.5, anchorY: 0.5 };
+export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5, fill: 0.5, anchorX: 0.5, anchorY: 0.5, move: 'none' };
 
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
@@ -58,6 +60,8 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const controlsRef = useRef<OrbitControls | null>(null);
   const autoSpinRef = useRef(autoSpin);
   const reducedMotionRef = useRef(reducedMotion);
+  // The camera move's offset now applied, its clock, and whether a drag holds it.
+  const moveRef = useRef({ t: 0, at: AT_REST, held: false });
   autoSpinRef.current = autoSpin;
   reducedMotionRef.current = reducedMotion;
 
@@ -68,10 +72,12 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     controls.dampingFactor = 0.08;
     controlsRef.current = controls;
     const onStart = () => {
+      moveRef.current.held = true;
       wasAutoSpinning.current = autoSpinRef.current && !reducedMotionRef.current;
       controls.autoRotate = false;
     };
     const onEnd = () => {
+      moveRef.current.held = false;
       controls.autoRotate = wasAutoSpinning.current && !reducedMotionRef.current;
     };
     controls.addEventListener('start', onStart);
@@ -97,8 +103,54 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
 
   const { fill, anchorX, anchorY } = activePresentation;
   useEffect(() => {
-    scene?.setFramingPlacement({ fill, anchor: { x: anchorX, y: anchorY } });
+    scene?.setFramingPlacement({ fill: fill * (1 + moveRef.current.at.push), anchor: { x: anchorX, y: anchorY } });
   }, [scene, fill, anchorX, anchorY]);
+
+  // The camera move: only the change since the last frame is applied, so the user's own
+  // orbiting still works; a drag or Pause motion holds it, and it carries on from the new
+  // pose. Exports go through formaAtRest, which takes the offset off while they render.
+  const { move } = activePresentation;
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
+  const motionPausedRef = useRef(motionPaused);
+  motionPausedRef.current = motionPaused;
+  useEffect(() => {
+    if (!scene || !scheduler || move === 'none' || reducedMotion) return;
+    const m = moveRef.current;
+    const camera = scene.camera;
+    const sphere = new THREE.Spherical();
+    const apply = (to: MoveOffset) => {
+      sphere.setFromVector3(camera.position);
+      sphere.theta += THREE.MathUtils.degToRad(to.azimuth - m.at.azimuth);
+      sphere.phi = THREE.MathUtils.clamp(sphere.phi - THREE.MathUtils.degToRad(to.elevation - m.at.elevation), 0.17, Math.PI - 0.17);
+      camera.position.setFromSpherical(sphere);
+      camera.lookAt(0, 0, 0);
+      if (to.push !== m.at.push) scene.setFramingPlacement({ fill: fillRef.current * (1 + to.push) });
+      m.at = to;
+    };
+    m.t = 0;
+    const userData = scene.scene.userData;
+    const previous = userData.formaAtRest as (<T>(fn: () => T) => T) | undefined;
+    userData.formaAtRest = <T,>(fn: () => T): T => {
+      const was = m.at;
+      apply(AT_REST);
+      try {
+        return previous ? previous(fn) : fn();
+      } finally {
+        apply(was);
+      }
+    };
+    const remove = scheduler.addTask(({ dt }) => {
+      if (m.held || motionPausedRef.current) return;
+      m.t += dt;
+      apply(moveOffset(move, m.t));
+    });
+    return () => {
+      remove();
+      apply(AT_REST);
+      userData.formaAtRest = previous;
+    };
+  }, [scene, scheduler, move, reducedMotion]);
 
   // Guides cover the visible area, so they follow the panel as it opens and closes.
   useEffect(() => {

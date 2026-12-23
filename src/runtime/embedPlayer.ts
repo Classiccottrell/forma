@@ -4,6 +4,7 @@ import { FormaRuntime } from './FormaRuntime.js';
 import { replaceRetiredShape } from './retiredShapes.js';
 import { createFormaScene, type FormaScene } from '../scene/createFormaScene.js';
 import { DEFAULT_FRAMING_FILL } from '../scene/framing.js';
+import { moveOffset, AT_REST, type CameraMove, type MoveOffset } from '../scene/cameraMoves.js';
 import type { ContactShadowSettings } from '../scene/ContactShadow.js';
 import { joinPageCurrent, type PageBridge } from '../bridge/pageBridge.js';
 
@@ -29,6 +30,9 @@ export interface EmbedView {
   fill?: number;
   /** Where in the element the object sits, 0..1 across and down (see `Framing.anchor`). */
   anchor?: { x: number; y: number };
+  /** A slow camera move that loops on top of the angle (see `moveOffset`). Default none.
+   * Off under reduced motion. */
+  move?: CameraMove;
 }
 
 export interface EmbedPlayerOptions {
@@ -84,11 +88,17 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     cleanups.push(() => target.removeEventListener(type, fn as EventListener));
   };
 
-  const placeCamera = (scene: FormaScene) => {
-    const elevation = THREE.MathUtils.degToRad(Math.max(-80, Math.min(80, view.elevation ?? 0)));
+  let push = 0;
+  const placeCamera = (scene: FormaScene, off: MoveOffset = AT_REST) => {
+    if (off.push !== push) {
+      push = off.push;
+      scene.setFramingPlacement({ fill: (view.fill ?? DEFAULT_FRAMING_FILL) * (1 + push) });
+    }
+    const angle = spinAngle + THREE.MathUtils.degToRad(off.azimuth);
+    const elevation = THREE.MathUtils.degToRad(Math.max(-80, Math.min(80, (view.elevation ?? 0) + off.elevation)));
     const camera = scene.camera;
     const r = Math.max(camera.position.length(), 0.1);
-    camera.position.set(r * Math.cos(elevation) * Math.sin(spinAngle), r * Math.sin(elevation), r * Math.cos(elevation) * Math.cos(spinAngle));
+    camera.position.set(r * Math.cos(elevation) * Math.sin(angle), r * Math.sin(elevation), r * Math.cos(elevation) * Math.cos(angle));
     camera.lookAt(0, 0, 0);
   };
 
@@ -105,10 +115,9 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     last = now;
     elapsed += dt;
     if (composition.matter?.motion === 'scroll') runtime.setMatterScroll(scrollProgress());
-    if (view.spin && !reducedMotion) {
-      spinAngle += THREE.MathUtils.degToRad(view.spin) * dt;
-      placeCamera(formaScene);
-    }
+    const moving = !!view.move && view.move !== 'none' && !reducedMotion;
+    if (view.spin && !reducedMotion) spinAngle += THREE.MathUtils.degToRad(view.spin) * dt;
+    if (moving || (view.spin && !reducedMotion)) placeCamera(formaScene, moving ? moveOffset(view.move!, elapsed) : AT_REST);
     bridge?.step();
     runtime.update(dt, elapsed);
     formaScene.render();

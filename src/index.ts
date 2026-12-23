@@ -28,6 +28,8 @@ export type { ContactShadowSettings } from './scene/ContactShadow.js';
 export type { CreateFormaSceneOptions, FormaScene } from './scene/createFormaScene.js';
 export { computeFraming, applyFraming, DEFAULT_FRAMING_FILL, DEFAULT_SUBJECT_RADIUS, LENS_PRESETS, fovForLens, lensForFov } from './scene/framing.js';
 export type { Framing, FramingInsets, FramingResult } from './scene/framing.js';
+export { moveOffset, MOVE_SECONDS, AT_REST } from './scene/cameraMoves.js';
+export type { CameraMove, MoveOffset } from './scene/cameraMoves.js';
 export { FrameScheduler } from 'cc-webgl';
 
 import type { Composition } from './types.js';
