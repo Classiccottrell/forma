@@ -24,6 +24,18 @@ export interface Framing {
 }
 
 export const DEFAULT_SUBJECT_RADIUS = 1.2;
+
+/** Lens presets, millimetres on a 36 × 24 mm frame. */
+export const LENS_PRESETS = [24, 35, 50, 85, 135] as const;
+
+/** Vertical field of view (degrees) for a focal length (mm). Measured on the frame's
+ * fixed 24 mm height, so a lens looks the same in a card and a wide hero (three's
+ * `setFocalLength` uses the longer side, so its angle changes with the canvas shape).
+ * Framing moves the camera back as the lens gets longer, so only perspective changes. */
+export const fovForLens = (mm: number): number => (360 / Math.PI) * Math.atan(12 / mm);
+
+/** Focal length (mm) for a vertical field of view (degrees); the inverse of `fovForLens`. */
+export const lensForFov = (fovDeg: number): number => 12 / Math.tan((fovDeg * Math.PI) / 360);
 export const DEFAULT_FRAMING_FILL = 0.5;
 
 /** An inset that would leave less than this share of the canvas is ignored, so a

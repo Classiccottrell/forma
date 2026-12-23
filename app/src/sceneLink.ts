@@ -50,7 +50,7 @@ export function sanitizeView(value: unknown): EmbedView {
   const v = value as Record<string, unknown>;
   const out: EmbedView = {};
   if (v.backdrop === 'transparent' || v.backdrop === 'environment') out.backdrop = v.backdrop;
-  const fields = { azimuth: [-360, 360], elevation: [-80, 80], fov: [20, 100], zoom: [0.25, 4], spin: [-60, 60], fill: [0.15, 0.9] } as const;
+  const fields = { azimuth: [-360, 360], elevation: [-80, 80], fov: [6, 100], zoom: [0.25, 4], spin: [-60, 60], fill: [0.15, 0.9] } as const;
   for (const [key, [min, max]] of Object.entries(fields) as [keyof typeof fields, readonly [number, number]][]) {
     const n = num(v[key], min, max);
     if (n !== undefined) out[key] = n;
