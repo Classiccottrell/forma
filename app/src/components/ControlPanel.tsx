@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, type AtmosphereSettings, type Composition, type MatterSettings } from 'forma';
+import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, LENS_PRESETS, fovForLens, lensForFov, type AtmosphereSettings, type Composition, type MatterSettings } from 'forma';
 import { builtInPresets } from 'forma/content';
 import { DefinitionPicker } from './DefinitionPicker';
 import { ParamGroup } from './ParamGroup';
@@ -350,12 +350,19 @@ function AtmosphereControls({ value, onChange }: { value: AtmosphereSettings | u
 
 function CameraControls({ value, onChange }: { value: PresentationState; onChange(patch: Partial<PresentationState>): void }) {
   const controls = [
-    ['fov', 'Lens', 25, 80, 1, '°'],
     ['azimuth', 'Turn', -180, 180, 1, '°'],
     ['elevation', 'Tilt', -80, 80, 1, '°'],
     ['zoom', 'Zoom', 0.75, 1.5, 0.01, '×'],
   ] as const;
+  // Lens in millimetres (stored as a vertical angle, so older scenes open unchanged).
+  const mm = Math.round(lensForFov(value.fov));
+  const setLens = (lens: number) => onChange({ fov: fovForLens(lens) });
   return <div className="camera-controls">
+    <label className="param-row">
+      <span className="param-label"><span>Lens</span><span className="value">{mm} mm</span></span>
+      <input type="range" min="14" max="200" step="1" value={mm} aria-label="Lens" onChange={(event) => setLens(Number(event.target.value))} />
+    </label>
+    <Choice label="Lens presets" options={LENS_PRESETS.map((lens) => [String(lens), `${lens}`] as const)} value={String(mm)} onChange={(lens) => setLens(Number(lens))} />
     {controls.map(([key, label, min, max, step, suffix]) => (
       <label className="param-row" key={key}>
         <span className="param-label"><span>{label}</span><span className="value">{value[key]}{suffix}</span></span>
