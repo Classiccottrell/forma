@@ -38,8 +38,8 @@ capture gate treats a new ref as a render change.
 
 ### Current H3 roadmap status
 
-The local, unreleased `feat/cinematic-studio` branch has 34 shapes, 22 materials,
-8 textures, 14 environments, 9 effects and 18 presets. **All** keeps the original
+The editor includes 34 shapes, 22 materials, 8 textures, 14 environments,
+9 effects and 18 presets. **All** keeps the original
 30 shapes first, followed by Ribbon Knot, Wave Frames, Iris Stack and Orbit Rings.
 The four sculptures are also under **Solid** and **Optics**.
 

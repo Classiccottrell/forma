@@ -134,6 +134,27 @@ try {
   await redo();
   await checkCamera(portrait);
   await checkThumbs(shapes.locator('img'), catalog.length);
+
+  // No roll uses this Pill's custom geometry or its -21° elevation, even if it picks Pill.
+  const edited = await saved();
+  await page.getByTestId('surprise-me-btn').click();
+  const surprise = await saved();
+  const surpriseCamera = await camera();
+  assert.notDeepEqual(surprise.c, edited.c);
+  assert.notEqual(surprise.v.elevation, edited.v.elevation);
+  assert.notDeepEqual(surpriseCamera, portrait);
+  assert.equal(await cinematic.getAttribute('aria-pressed'), 'false');
+  await undo();
+  assert.deepEqual(await saved(), edited);
+  await checkCamera(portrait);
+  assert.equal(await cinematic.getAttribute('aria-pressed'), 'true');
+  await redo();
+  assert.deepEqual(await saved(), surprise);
+  await checkCamera(surpriseCamera);
+  assert.equal(await cinematic.getAttribute('aria-pressed'), 'false');
+  await undo();
+  console.log('Surprise me, undo and redo restore composition, camera and Cinematic together.');
+
   const angles = new Set();
   for (const name of catalog) {
     await option(name).click();
