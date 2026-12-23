@@ -55,6 +55,10 @@ export function sanitizeView(value: unknown): EmbedView {
     const n = num(v[key], min, max);
     if (n !== undefined) out[key] = n;
   }
+  const a = v.anchor as Record<string, unknown> | undefined;
+  const ax = num(a?.x, 0, 1);
+  const ay = num(a?.y, 0, 1);
+  if (ax !== undefined && ay !== undefined) out.anchor = { x: ax, y: ay };
   const s = v.shadow as Record<string, unknown> | undefined;
   if (s && typeof s === 'object' && typeof s.enabled === 'boolean') {
     out.shadow = { enabled: s.enabled, strength: num(s.strength, 0, 1) ?? 0.45, softness: num(s.softness, 0, 1) ?? 0.5 };
@@ -72,6 +76,8 @@ export function currentView(scene: FormaScene | null, presentation: Presentation
   };
   if (presentation.backdrop !== 'environment') view.backdrop = 'transparent';
   if (spin) view.spin = spin;
+  if (presentation.fill !== 0.5) view.fill = presentation.fill;
+  if (presentation.anchorX !== 0.5 || presentation.anchorY !== 0.5) view.anchor = { x: presentation.anchorX, y: presentation.anchorY };
   if (scene) {
     const p = scene.camera.position;
     const r = Math.max(p.length(), 1e-6);
@@ -98,5 +104,8 @@ export function presentationFromView(view: EmbedView, base: PresentationState): 
     floorShadow: view.shadow?.enabled ?? base.floorShadow,
     shadowStrength: view.shadow?.strength ?? base.shadowStrength,
     shadowSoftness: view.shadow?.softness ?? base.shadowSoftness,
+    fill: view.fill ?? base.fill,
+    anchorX: view.anchor?.x ?? base.anchorX,
+    anchorY: view.anchor?.y ?? base.anchorY,
   };
 }

@@ -32,9 +32,14 @@ export interface PresentationState {
   floorShadow: boolean;
   shadowStrength: number;
   shadowSoftness: number;
+  /** Share of the visible area the object fills (framing `fill`). */
+  fill: number;
+  /** Where the object sits in the visible area, 0..1 across and down. */
+  anchorX: number;
+  anchorY: number;
 }
 
-export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5 };
+export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5, fill: 0.5, anchorX: 0.5, anchorY: 0.5 };
 
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
@@ -46,6 +51,8 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const [localPresentation, setLocalPresentation] = useState(DEFAULT_PRESENTATION);
   const [snapshotPending, setSnapshotPending] = useState(false);
   const [snapshotStatus, setSnapshotStatus] = useState('');
+  const [guides, setGuides] = useState(false);
+  const [guideInsets, setGuideInsets] = useState('0px');
   const activePresentation = presentation ?? localPresentation;
   const wasAutoSpinning = useRef(false);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -87,6 +94,24 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     // A new lens changes how far the camera must sit to keep the object framed.
     scene.reframe();
   }, [scene, fov, zoom]);
+
+  const { fill, anchorX, anchorY } = activePresentation;
+  useEffect(() => {
+    scene?.setFramingPlacement({ fill, anchor: { x: anchorX, y: anchorY } });
+  }, [scene, fill, anchorX, anchorY]);
+
+  // Guides cover the visible area, so they follow the panel as it opens and closes.
+  useEffect(() => {
+    if (!scene || !guides) return;
+    let frame = 0;
+    const follow = () => {
+      const { top = 0, right = 0, bottom = 0, left = 0 } = scene.framing?.insets ?? {};
+      setGuideInsets(`${top}px ${right}px ${bottom}px ${left}px`);
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [scene, guides]);
 
   // Keyed on turn/tilt alone: re-running on lens, zoom, backdrop or shadow
   // changes would snap a manually orbited camera back to the stored angles.
@@ -155,6 +180,9 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   return (
     <>
       <div className={`preview-frame preview-frame-${previewMode}`} data-testid="preview-frame" data-preview-mode={previewMode}>
+        {/* First child: the context snapshot reads the copy from the host's next sibling, and
+            guides are DOM only, so they never reach a PNG, an embed or a capture. */}
+        {guides && <div className="framing-guides" style={{ inset: guideInsets }} aria-hidden="true" data-testid="framing-guides"><i /><i /><i /><i /><b /><b /><b /><b /><s /></div>}
         <div ref={hostRef} className="viewport-host" data-testid="viewport-host" />
         {previewMode !== 'object' && previewCopy && (
           <div className={`preview-foreground preview-foreground-${previewCopy.tone}`} aria-label="Sample page content">
@@ -180,6 +208,9 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
           data-testid="auto-spin-toggle"
         >
           {autoSpin ? 'Auto-spin: On' : 'Auto-spin: Off'}
+        </button>
+        <button type="button" className={`btn${guides ? ' toggle-on' : ''}`} onClick={() => setGuides((v) => !v)} aria-pressed={guides} title="Thirds, golden lines and a 90% safe area" data-testid="guides-toggle">
+          {guides ? 'Guides: On' : 'Guides: Off'}
         </button>
         <label className="spin-speed" htmlFor="spin-speed">
           <span>Speed {spinSpeed.toFixed(1)}</span>

@@ -17,9 +17,9 @@ export interface Framing {
    * Below 0.5 leaves room for dispersed matter (gas, the liquid puddle) around it. */
   fill?: number;
   insets?: FramingInsets;
-  /** Where in the canvas the object sits, as fractions of its width and height (y down).
-   * Default the middle of the visible area, { x: 0.5, y: 0.5 }. For an object laid over
-   * a larger composition, which has its own place for it. */
+  /** Where the object sits, as fractions of the visible area's width and height (the
+   * canvas less `insets`; y down). Default the middle, { x: 0.5, y: 0.5 }. With no
+   * insets this is the whole canvas, as for an object laid over a larger composition. */
   anchor?: { x: number; y: number };
 }
 
@@ -66,7 +66,7 @@ export function computeFraming(fovDeg: number, width: number, height: number, fr
   const distance = (radius * h) / (fill * visible * tanHalf);
   const ax = clampUnit(framing.anchor?.x, 0.5);
   const ay = clampUnit(framing.anchor?.y, 0.5);
-  return { distance, offsetX: (right - left) / 2 + (0.5 - ax) * w, offsetY: (bottom - top) / 2 + (0.5 - ay) * h };
+  return { distance, offsetX: (right - left) / 2 + (0.5 - ax) * (w - left - right), offsetY: (bottom - top) / 2 + (0.5 - ay) * (h - top - bottom) };
 }
 
 function clampUnit(value: number | undefined, fallback: number): number {

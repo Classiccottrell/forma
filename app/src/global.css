@@ -840,3 +840,20 @@ textarea:focus-visible {
 
 .melt-scrub { display: inline-flex; align-items: center; gap: 6px; }
 .melt-scrub input { width: 72px; accent-color: var(--text); }
+
+/* Framing guides: thirds (i), golden lines (b, dashed) and a 90% safe area (s). DOM
+   only, over the visible area; never part of a PNG, embed or capture. */
+.framing-guides { position: absolute; z-index: 1; pointer-events: none; }
+.framing-guides > * { position: absolute; border: 0 solid rgba(255,255,255,.35); }
+.framing-guides > i:nth-child(-n+2), .framing-guides > b:nth-child(-n+6) { top: 0; bottom: 0; border-left-width: 1px; }
+.framing-guides > i:nth-child(n+3):nth-child(-n+4), .framing-guides > b:nth-child(n+7) { left: 0; right: 0; border-top-width: 1px; }
+.framing-guides > i:nth-child(1) { left: 33.333%; }
+.framing-guides > i:nth-child(2) { left: 66.667%; }
+.framing-guides > i:nth-child(3) { top: 33.333%; }
+.framing-guides > i:nth-child(4) { top: 66.667%; }
+.framing-guides > b { border-style: dashed; border-color: rgba(255,214,150,.4); }
+.framing-guides > b:nth-child(5) { left: 38.2%; }
+.framing-guides > b:nth-child(6) { left: 61.8%; }
+.framing-guides > b:nth-child(7) { top: 38.2%; }
+.framing-guides > b:nth-child(8) { top: 61.8%; }
+.framing-guides > s { inset: 5%; border-width: 1px; border-style: dotted; text-decoration: none; }

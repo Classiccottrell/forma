@@ -66,6 +66,8 @@ export interface FormaScene {
   readonly framing: Framing | null;
   /** Updates the UI insets the object is framed clear of, and reframes. */
   setFramingInsets(insets: FramingInsets): void;
+  /** Sets where the object sits and how much of the visible area it fills, and reframes. */
+  setFramingPlacement(placement: Pick<Framing, 'fill' | 'anchor'>): void;
   /** Re-applies framing (no-op without it) after something changed the lens or put the
    * camera back to a saved distance. Keeps the camera's direction and zoom. */
   reframe(): void;
@@ -163,6 +165,11 @@ export function createFormaScene(opts: CreateFormaSceneOptions): FormaScene {
     setFramingInsets(insets) {
       if (!framing) return;
       framing = { ...framing, insets: { ...insets } };
+      reframe();
+    },
+    setFramingPlacement(placement) {
+      if (!framing) return;
+      framing = { ...framing, ...placement };
       reframe();
     },
     reframe,
