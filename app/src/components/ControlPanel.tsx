@@ -352,6 +352,7 @@ function AtmosphereControls({ value, onChange }: { value: AtmosphereSettings | u
 const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3, 0.5], ['right', 'Right third', 2 / 3, 0.5], ['low', 'Lower third', 0.5, 2 / 3], ['gl', 'Golden left', 0.382, 0.5], ['gr', 'Golden right', 0.618, 0.5]] as const;
 const FILLS = [['0.65', 'Close'], ['0.5', 'Medium'], ['0.25', 'Wide']] as const;
 const ANGLES = [['2', 'Eye level'], ['-6', 'Low'], ['30', 'High']] as const;
+const MOVES = [['none', 'Still'], ['drift', 'Drift'], ['push', 'Push in'], ['arc', 'Arc'], ['rise', 'Rise']] as const;
 
 function CameraControls({ value, onChange }: { value: PresentationState; onChange(patch: Partial<PresentationState>): void }) {
   const controls = [
@@ -371,6 +372,7 @@ function CameraControls({ value, onChange }: { value: PresentationState; onChang
     <Choice label="Placement" options={PLACEMENTS.map(([id, text]) => [id, text] as const)} value={PLACEMENTS.find(([, , x, y]) => x === value.anchorX && y === value.anchorY)?.[0] ?? ''} onChange={(id) => { const [, , anchorX, anchorY] = PLACEMENTS.find(([p]) => p === id)!; onChange({ anchorX, anchorY }); }} />
     <Choice label="Fill" options={FILLS} value={String(value.fill)} onChange={(fill) => onChange({ fill: Number(fill) })} />
     <Choice label="Angle" options={ANGLES} value={String(value.elevation)} onChange={(elevation) => onChange({ elevation: Number(elevation) })} />
+    <Choice label="Camera move" options={MOVES} value={value.move} onChange={(move) => onChange({ move })} />
     {controls.map(([key, label, min, max, step, suffix]) => (
       <label className="param-row" key={key}>
         <span className="param-label"><span>{label}</span><span className="value">{value[key]}{suffix}</span></span>

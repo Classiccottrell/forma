@@ -26,8 +26,12 @@ export async function contextSnapshot(
   }
 
   ctx.globalCompositeOperation = 'destination-over';
-  scene.render();
-  ctx.drawImage(source, 0, 0, frame.width, frame.height);
+  // At rest, like PNG export: no camera move or presence motion in the saved preview.
+  const atRest = (scene.scene.userData.formaAtRest as (<T>(fn: () => T) => T) | undefined) ?? ((fn) => fn());
+  atRest(() => {
+    scene.render();
+    ctx.drawImage(source, 0, 0, frame.width, frame.height);
+  });
   await drawBackdrop(ctx, host, backdrop, frame.width, frame.height);
 
   return new Promise((resolve, reject) => {
