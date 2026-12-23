@@ -92,3 +92,39 @@ describe('exportPNG with framing', () => {
     expect(camera.view?.offsetX).toBe(180);
   });
 });
+
+describe('anchors in the visible area', () => {
+  const place = (w: number, h: number, anchor: { x: number; y: number }, insets = {}) => {
+    const camera = new THREE.PerspectiveCamera(30, w / h, 0.1, 100);
+    camera.position.set(0, 0, 1);
+    applyFraming(camera, new THREE.Vector3(), w, h, computeFraming(camera.fov, w, h, { anchor, insets }));
+    camera.updateMatrixWorld();
+    const p = new THREE.Vector3().project(camera);
+    return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+  };
+  const anchors = [{ x: 1 / 3, y: 0.5 }, { x: 2 / 3, y: 0.5 }, { x: 0.5, y: 2 / 3 }, { x: 0.382, y: 0.5 }, { x: 0.618, y: 0.5 }];
+  const sizes: [string, number, number, { top?: number; right?: number; bottom?: number; left?: number }][] = [
+    ['desktop, panel open', 1440, 900, { top: 56, right: 360 }],
+    ['desktop, panel closed', 1440, 900, { top: 56 }],
+    ['card', 480, 480, { bottom: 115 }],
+    ['phone', 390, 844, { bottom: 200 }],
+  ];
+
+  it('puts the object centre within 2% of the chosen point, panel open or closed', () => {
+    for (const [, w, h, insets] of sizes) {
+      const vw = w - (insets.left ?? 0) - (insets.right ?? 0);
+      const vh = h - (insets.top ?? 0) - (insets.bottom ?? 0);
+      for (const anchor of anchors) {
+        const at = place(w, h, anchor, insets);
+        expect(Math.abs(at.x - ((insets.left ?? 0) + anchor.x * vw)) / vw).toBeLessThan(0.02);
+        expect(Math.abs(at.y - ((insets.top ?? 0) + anchor.y * vh)) / vh).toBeLessThan(0.02);
+      }
+    }
+  });
+
+  it('matches the old canvas-relative anchor when there are no insets', () => {
+    const at = place(1200, 800, { x: 0.25, y: 0.4 });
+    expect(at.x).toBeCloseTo(300, 3);
+    expect(at.y).toBeCloseTo(320, 3);
+  });
+});

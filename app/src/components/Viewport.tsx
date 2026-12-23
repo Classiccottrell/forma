@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { FormaScene, FrameScheduler } from 'forma';
+import { moveOffset, AT_REST, type CameraMove, type FormaScene, type FrameScheduler, type MoveOffset } from 'forma';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { download } from '../download';
 
@@ -32,9 +32,16 @@ export interface PresentationState {
   floorShadow: boolean;
   shadowStrength: number;
   shadowSoftness: number;
+  /** Share of the visible area the object fills (framing `fill`). */
+  fill: number;
+  /** Where the object sits in the visible area, 0..1 across and down. */
+  anchorX: number;
+  anchorY: number;
+  /** A slow camera move that loops on top of the user's own pose. */
+  move: CameraMove;
 }
 
-export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5 };
+export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5, fill: 0.5, anchorX: 0.5, anchorY: 0.5, move: 'none' };
 
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
@@ -46,11 +53,15 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const [localPresentation, setLocalPresentation] = useState(DEFAULT_PRESENTATION);
   const [snapshotPending, setSnapshotPending] = useState(false);
   const [snapshotStatus, setSnapshotStatus] = useState('');
+  const [guides, setGuides] = useState(false);
+  const [guideInsets, setGuideInsets] = useState('0px');
   const activePresentation = presentation ?? localPresentation;
   const wasAutoSpinning = useRef(false);
   const controlsRef = useRef<OrbitControls | null>(null);
   const autoSpinRef = useRef(autoSpin);
   const reducedMotionRef = useRef(reducedMotion);
+  // The camera move's offset now applied, its clock, and whether a drag holds it.
+  const moveRef = useRef({ t: 0, at: AT_REST, held: false });
   autoSpinRef.current = autoSpin;
   reducedMotionRef.current = reducedMotion;
 
@@ -61,10 +72,12 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     controls.dampingFactor = 0.08;
     controlsRef.current = controls;
     const onStart = () => {
+      moveRef.current.held = true;
       wasAutoSpinning.current = autoSpinRef.current && !reducedMotionRef.current;
       controls.autoRotate = false;
     };
     const onEnd = () => {
+      moveRef.current.held = false;
       controls.autoRotate = wasAutoSpinning.current && !reducedMotionRef.current;
     };
     controls.addEventListener('start', onStart);
@@ -87,6 +100,70 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     // A new lens changes how far the camera must sit to keep the object framed.
     scene.reframe();
   }, [scene, fov, zoom]);
+
+  const { fill, anchorX, anchorY } = activePresentation;
+  useEffect(() => {
+    scene?.setFramingPlacement({ fill: fill * (1 + moveRef.current.at.push), anchor: { x: anchorX, y: anchorY } });
+  }, [scene, fill, anchorX, anchorY]);
+
+  // The camera move: only the change since the last frame is applied, so the user's own
+  // orbiting still works; a drag or Pause motion holds it, and it carries on from the new
+  // pose. Exports go through formaAtRest, which takes the offset off while they render.
+  const { move } = activePresentation;
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
+  const motionPausedRef = useRef(motionPaused);
+  motionPausedRef.current = motionPaused;
+  useEffect(() => {
+    if (!scene || !scheduler || move === 'none' || reducedMotion) return;
+    const m = moveRef.current;
+    const camera = scene.camera;
+    const sphere = new THREE.Spherical();
+    const apply = (to: MoveOffset) => {
+      sphere.setFromVector3(camera.position);
+      sphere.theta += THREE.MathUtils.degToRad(to.azimuth - m.at.azimuth);
+      sphere.phi = THREE.MathUtils.clamp(sphere.phi - THREE.MathUtils.degToRad(to.elevation - m.at.elevation), 0.17, Math.PI - 0.17);
+      camera.position.setFromSpherical(sphere);
+      camera.lookAt(0, 0, 0);
+      if (to.push !== m.at.push) scene.setFramingPlacement({ fill: fillRef.current * (1 + to.push) });
+      m.at = to;
+    };
+    m.t = 0;
+    const userData = scene.scene.userData;
+    const previous = userData.formaAtRest as (<T>(fn: () => T) => T) | undefined;
+    userData.formaAtRest = <T,>(fn: () => T): T => {
+      const was = m.at;
+      apply(AT_REST);
+      try {
+        return previous ? previous(fn) : fn();
+      } finally {
+        apply(was);
+      }
+    };
+    const remove = scheduler.addTask(({ dt }) => {
+      if (m.held || motionPausedRef.current) return;
+      m.t += dt;
+      apply(moveOffset(move, m.t));
+    });
+    return () => {
+      remove();
+      apply(AT_REST);
+      userData.formaAtRest = previous;
+    };
+  }, [scene, scheduler, move, reducedMotion]);
+
+  // Guides cover the visible area, so they follow the panel as it opens and closes.
+  useEffect(() => {
+    if (!scene || !guides) return;
+    let frame = 0;
+    const follow = () => {
+      const { top = 0, right = 0, bottom = 0, left = 0 } = scene.framing?.insets ?? {};
+      setGuideInsets(`${top}px ${right}px ${bottom}px ${left}px`);
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [scene, guides]);
 
   // Keyed on turn/tilt alone: re-running on lens, zoom, backdrop or shadow
   // changes would snap a manually orbited camera back to the stored angles.
@@ -155,6 +232,9 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   return (
     <>
       <div className={`preview-frame preview-frame-${previewMode}`} data-testid="preview-frame" data-preview-mode={previewMode}>
+        {/* First child: the context snapshot reads the copy from the host's next sibling, and
+            guides are DOM only, so they never reach a PNG, an embed or a capture. */}
+        {guides && <div className="framing-guides" style={{ inset: guideInsets }} aria-hidden="true" data-testid="framing-guides"><i /><i /><i /><i /><b /><b /><b /><b /><s /></div>}
         <div ref={hostRef} className="viewport-host" data-testid="viewport-host" />
         {previewMode !== 'object' && previewCopy && (
           <div className={`preview-foreground preview-foreground-${previewCopy.tone}`} aria-label="Sample page content">
@@ -180,6 +260,9 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
           data-testid="auto-spin-toggle"
         >
           {autoSpin ? 'Auto-spin: On' : 'Auto-spin: Off'}
+        </button>
+        <button type="button" className={`btn${guides ? ' toggle-on' : ''}`} onClick={() => setGuides((v) => !v)} aria-pressed={guides} title="Thirds, golden lines and a 90% safe area" data-testid="guides-toggle">
+          {guides ? 'Guides: On' : 'Guides: Off'}
         </button>
         <label className="spin-speed" htmlFor="spin-speed">
           <span>Speed {spinSpeed.toFixed(1)}</span>

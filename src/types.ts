@@ -1,3 +1,4 @@
+import type { CameraMove } from './scene/cameraMoves.js';
 import type * as THREE from 'three';
 import type { ResourceRegistry } from 'cc-webgl';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -228,10 +229,27 @@ export interface EffectDefinition<S extends ParamSchemaMap = ParamSchemaMap> ext
  * (`runtime/serialize.ts`). `version` lets the app show a clear "preset needs
  * migration" message instead of a raw error if a future `Composition` shape change
  * makes an old preset's keys no longer match a registry's `parameterSchema`. */
+/** A camera a preset suggests: lens, angle, placement and move. Offered in the editor,
+ * never applied on its own, so picking a preset keeps the camera you have. */
+export interface Shot {
+  /** Focal length, mm, on a 36 × 24 mm frame (see `fovForLens`). */
+  lensMm: number;
+  /** Turn and tilt, degrees. */
+  azimuth: number;
+  elevation: number;
+  /** Where the object sits in the visible area, 0..1 across and down. */
+  anchor: { x: number; y: number };
+  /** Share of the visible area it fills (see `Framing.fill`). */
+  fill: number;
+  move: CameraMove;
+}
+
 export interface Preset {
   version: number;
   id: string;
   name: string;
   composition: Composition;
   tags?: string[];
+  /** A suggested camera for this preset. */
+  shot?: Shot;
 }

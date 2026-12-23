@@ -107,7 +107,7 @@ it needs the sibling `linefield/downloads` checkout described in that script.
 
 `check:bundle` measures the built homepage, editor and context snapshot chunks.
 Each has its own size limit, and all three together must fit within 975,000
-JavaScript bytes and 265,000 summed gzip bytes. New chunks need their own budget.
+JavaScript bytes and 270,000 summed gzip bytes. New chunks need their own budget.
 
 | Target | Status | Caveat |
 | --- | --- | --- |

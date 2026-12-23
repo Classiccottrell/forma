@@ -50,11 +50,16 @@ export function sanitizeView(value: unknown): EmbedView {
   const v = value as Record<string, unknown>;
   const out: EmbedView = {};
   if (v.backdrop === 'transparent' || v.backdrop === 'environment') out.backdrop = v.backdrop;
-  const fields = { azimuth: [-360, 360], elevation: [-80, 80], fov: [20, 100], zoom: [0.25, 4], spin: [-60, 60], fill: [0.15, 0.9] } as const;
+  const fields = { azimuth: [-360, 360], elevation: [-80, 80], fov: [6, 100], zoom: [0.25, 4], spin: [-60, 60], fill: [0.15, 0.9] } as const;
   for (const [key, [min, max]] of Object.entries(fields) as [keyof typeof fields, readonly [number, number]][]) {
     const n = num(v[key], min, max);
     if (n !== undefined) out[key] = n;
   }
+  if (['drift', 'push', 'arc', 'rise'].includes(v.move as string)) out.move = v.move as EmbedView['move'];
+  const a = v.anchor as Record<string, unknown> | undefined;
+  const ax = num(a?.x, 0, 1);
+  const ay = num(a?.y, 0, 1);
+  if (ax !== undefined && ay !== undefined) out.anchor = { x: ax, y: ay };
   const s = v.shadow as Record<string, unknown> | undefined;
   if (s && typeof s === 'object' && typeof s.enabled === 'boolean') {
     out.shadow = { enabled: s.enabled, strength: num(s.strength, 0, 1) ?? 0.45, softness: num(s.softness, 0, 1) ?? 0.5 };
@@ -72,8 +77,13 @@ export function currentView(scene: FormaScene | null, presentation: Presentation
   };
   if (presentation.backdrop !== 'environment') view.backdrop = 'transparent';
   if (spin) view.spin = spin;
+  if (presentation.fill !== 0.5) view.fill = presentation.fill;
+  if (presentation.move !== 'none') view.move = presentation.move;
+  if (presentation.anchorX !== 0.5 || presentation.anchorY !== 0.5) view.anchor = { x: presentation.anchorX, y: presentation.anchorY };
   if (scene) {
-    const p = scene.camera.position;
+    // At rest: a camera move's offset is not part of the saved angle.
+    const atRest = scene.scene.userData.formaAtRest as (<T>(fn: () => T) => T) | undefined;
+    const p = (atRest ? atRest(() => scene.camera.position.clone()) : scene.camera.position);
     const r = Math.max(p.length(), 1e-6);
     view.azimuth = round(THREE.MathUtils.radToDeg(Math.atan2(p.x, p.z)));
     view.elevation = round(THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, p.y / r)))));
@@ -98,5 +108,9 @@ export function presentationFromView(view: EmbedView, base: PresentationState): 
     floorShadow: view.shadow?.enabled ?? base.floorShadow,
     shadowStrength: view.shadow?.strength ?? base.shadowStrength,
     shadowSoftness: view.shadow?.softness ?? base.shadowSoftness,
+    fill: view.fill ?? base.fill,
+    anchorX: view.anchor?.x ?? base.anchorX,
+    anchorY: view.anchor?.y ?? base.anchorY,
+    move: view.move ?? base.move,
   };
 }

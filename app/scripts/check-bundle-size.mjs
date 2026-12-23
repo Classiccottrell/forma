@@ -16,7 +16,7 @@ const chunks = [
   { name: 'editor (lazy App)', match: /^App-.*\.js$/, jsBudget: 820_000, gzipBudget: 217_000 },
   { name: 'context snapshot', match: /^contextSnapshot-.*\.js$/, jsBudget: 2_500, gzipBudget: 1_300 },
 ];
-const editorRoute = { name: 'editor with context snapshot', jsBudget: 975_000, gzipBudget: 265_000 };
+const editorRoute = { name: 'editor with context snapshot', jsBudget: 975_000, gzipBudget: 270_000 };
 
 let files;
 try {

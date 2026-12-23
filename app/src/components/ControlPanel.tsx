@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, type AtmosphereSettings, type Composition, type MatterSettings } from 'forma';
+import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, LENS_PRESETS, fovForLens, lensForFov, type AtmosphereSettings, type Composition, type MatterSettings, type Preset } from 'forma';
 import { builtInPresets } from 'forma/content';
 import { DefinitionPicker } from './DefinitionPicker';
 import { ParamGroup } from './ParamGroup';
@@ -51,6 +51,7 @@ export function ControlPanel(props: ControlPanelProps) {
     export: false,
   });
   const [search, setSearch] = useState('');
+  const [offered, setOffered] = useState<Preset | null>(null);
   const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
   const [materialTab, setMaterialTab] = useState<'library' | 'settings'>('library');
   const presets = useMemo(() => builtInPresets(), []);
@@ -93,7 +94,8 @@ export function ControlPanel(props: ControlPanelProps) {
       />
 
       <Section id="presets" title="Presets" open={open.presets} onToggle={toggle}>
-        <PresetGallery presets={presets} onSelect={(p) => onApplyComposition(p.composition)} />
+        <PresetGallery presets={presets} onSelect={(p) => { onApplyComposition(p.composition); setOffered(p.shot ? p : null); }} />
+        {offered?.shot && <ShotOffer preset={offered} onUse={(patch) => { onPresentationChange(patch); setOffered(null); }} />}
       </Section>
 
       <Section id="texture" title="Texture" open={isOpen('texture', textureRegistry.list())} onToggle={toggle}>
@@ -348,14 +350,43 @@ function AtmosphereControls({ value, onChange }: { value: AtmosphereSettings | u
   </div>;
 }
 
+/** Placement in the visible area: centre, thirds, and the two golden points. */
+const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3, 0.5], ['right', 'Right third', 2 / 3, 0.5], ['low', 'Lower third', 0.5, 2 / 3], ['gl', 'Golden left', 0.382, 0.5], ['gr', 'Golden right', 0.618, 0.5]] as const;
+const FILLS = [['0.65', 'Close'], ['0.5', 'Medium'], ['0.25', 'Wide']] as const;
+const ANGLES = [['2', 'Eye level'], ['-6', 'Low'], ['30', 'High']] as const;
+const MOVES = [['none', 'Still'], ['drift', 'Drift'], ['push', 'Push in'], ['arc', 'Arc'], ['rise', 'Rise']] as const;
+
+/** A preset's suggested camera, offered after it is picked; the camera stays as it was
+ * until Use its shot is pressed. */
+function ShotOffer({ preset, onUse }: { preset: Preset; onUse(patch: Partial<PresentationState>): void }) {
+  const shot = preset.shot!;
+  const place = PLACEMENTS.find(([, , x, y]) => x === shot.anchor.x && y === shot.anchor.y)?.[1].toLowerCase() ?? 'custom placement';
+  const move = shot.move === 'none' ? 'still' : MOVES.find(([id]) => id === shot.move)![1].toLowerCase();
+  return <div className="shot-offer" data-testid="shot-offer">
+    <p className="control-help">{preset.name} suggests {shot.lensMm} mm, {place}, {move}.</p>
+    <button type="button" className="btn" onClick={() => onUse({ fov: fovForLens(shot.lensMm), azimuth: shot.azimuth, elevation: shot.elevation, anchorX: shot.anchor.x, anchorY: shot.anchor.y, fill: shot.fill, move: shot.move })}>Use its shot</button>
+  </div>;
+}
+
 function CameraControls({ value, onChange }: { value: PresentationState; onChange(patch: Partial<PresentationState>): void }) {
   const controls = [
-    ['fov', 'Lens', 25, 80, 1, '°'],
     ['azimuth', 'Turn', -180, 180, 1, '°'],
     ['elevation', 'Tilt', -80, 80, 1, '°'],
     ['zoom', 'Zoom', 0.75, 1.5, 0.01, '×'],
   ] as const;
+  // Lens in millimetres (stored as a vertical angle, so older scenes open unchanged).
+  const mm = Math.round(lensForFov(value.fov));
+  const setLens = (lens: number) => onChange({ fov: fovForLens(lens) });
   return <div className="camera-controls">
+    <label className="param-row">
+      <span className="param-label"><span>Lens</span><span className="value">{mm} mm</span></span>
+      <input type="range" min="14" max="200" step="1" value={mm} aria-label="Lens" onChange={(event) => setLens(Number(event.target.value))} />
+    </label>
+    <Choice label="Lens presets" options={LENS_PRESETS.map((lens) => [String(lens), `${lens}`] as const)} value={String(mm)} onChange={(lens) => setLens(Number(lens))} />
+    <Choice label="Placement" options={PLACEMENTS.map(([id, text]) => [id, text] as const)} value={PLACEMENTS.find(([, , x, y]) => x === value.anchorX && y === value.anchorY)?.[0] ?? ''} onChange={(id) => { const [, , anchorX, anchorY] = PLACEMENTS.find(([p]) => p === id)!; onChange({ anchorX, anchorY }); }} />
+    <Choice label="Fill" options={FILLS} value={String(value.fill)} onChange={(fill) => onChange({ fill: Number(fill) })} />
+    <Choice label="Angle" options={ANGLES} value={String(value.elevation)} onChange={(elevation) => onChange({ elevation: Number(elevation) })} />
+    <Choice label="Camera move" options={MOVES} value={value.move} onChange={(move) => onChange({ move })} />
     {controls.map(([key, label, min, max, step, suffix]) => (
       <label className="param-row" key={key}>
         <span className="param-label"><span>{label}</span><span className="value">{value[key]}{suffix}</span></span>

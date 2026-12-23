@@ -95,3 +95,21 @@ describe('surpriseMe', () => {
     expect(seen.size).toBeGreaterThan(1);
   });
 });
+
+describe('preset shots', () => {
+  it('suggest a valid camera for every built-in preset, kept off the composition', async () => {
+    const { builtInPresets } = await import('../src/content/presets.js');
+    const moves = ['none', 'drift', 'push', 'arc', 'rise'];
+    for (const preset of builtInPresets()) {
+      const shot = preset.shot!;
+      expect(shot, preset.id).toBeDefined();
+      expect(shot.lensMm).toBeGreaterThanOrEqual(14);
+      expect(shot.lensMm).toBeLessThanOrEqual(200);
+      expect(Math.abs(shot.elevation)).toBeLessThanOrEqual(80);
+      for (const v of [shot.anchor.x, shot.anchor.y]) expect(v >= 0 && v <= 1).toBe(true);
+      expect(shot.fill >= 0.15 && shot.fill <= 0.9).toBe(true); // the range scene links accept
+      expect(moves).toContain(shot.move);
+      expect(JSON.stringify(preset.composition)).not.toContain('lensMm'); // picking a preset never moves the camera
+    }
+  });
+});
