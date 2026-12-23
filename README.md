@@ -2,6 +2,7 @@
 
 Typed shape/material/texture/environment/effect composition engine built on `cc-webgl`.
 Architecture: see `.architect-blueprint.md`.
+Cinematic roadmap and specs: [`docs/cinematic/`](docs/cinematic/README.md).
 
 The product app uses `cc-webgl`'s `FrameScheduler` for its single render loop;
 the scheduler pauses hidden tabs and clamps post-background delta time.
