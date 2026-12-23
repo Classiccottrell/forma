@@ -120,6 +120,51 @@ function composedScenePages(): Plugin {
   };
 }
 
+function compactShader(source: string): string {
+  // ContactShadow patches the depth fragment shader by matching its output verbatim.
+  if (source.includes('fragCoordZ') || !source.includes('\n') || /\/\*|\\\r?\n/.test(source)) return source;
+  if (!/(?:^\s*#|\b(?:void|float|vec[234]|mat[234]|gl_\w+)\b)/m.test(source)) return source;
+  const lines = source.split('\n').map((line) => {
+    if (line.includes('//')) return line;
+    if (line.trimStart().startsWith('#')) return line.trimStart();
+    return line.trim().replace(/[ \t]+/g, (space, i, s) => {
+      const pair = s[i - 1] + s[i + space.length];
+      return /^[\w.]{2}$|^[+*/=!<>%&|^-]{2}$/.test(pair) ? ' ' : '';
+    });
+  });
+  // Keep comments and preprocessor directives on their own lines.
+  return lines.reduce((out, line, i) => {
+    const previous = lines[i - 1];
+    const join = line.length > 0 && /[;{}]$/.test(previous) && ![line, previous].some(s => s.startsWith('#') || s.includes('//'));
+    return out + (join ? '' : '\n') + line;
+  });
+}
+
+function compactShaders(): Plugin {
+  return {
+    name: 'forma:compact-three-shaders',
+    apply: 'build',
+    transform(code, id) {
+      if (!/\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:shaders|postprocessing)\/[^/]+)\.js$/.test(id)) return;
+      // Three ships shader chunks as string constants and complete shaders as static templates.
+      if (id.includes('/three/build/')) {
+        for (const node of this.parse(code).body.reverse()) {
+          if (node.type !== 'VariableDeclaration') continue;
+          for (const { init } of node.declarations.reverse()) {
+            if (init?.type !== 'Literal' || typeof init.value !== 'string') continue;
+            const text = compactShader(init.value);
+            if (text === init.value) continue;
+            const { start, end } = init as typeof init & { start: number; end: number };
+            code = code.slice(0, start) + JSON.stringify(text) + code.slice(end);
+          }
+        }
+      }
+      const shader = /(\b(?:vertexShader|fragmentShader)\s*:\s*(?:\/\*\s*glsl\s*\*\/\s*)?)`([^`\\$]*)`/g;
+      return code.replace(shader, (_, key, source) => key + JSON.stringify(compactShader(source)));
+    },
+  };
+}
+
 // Product editor app. Consumes `forma` as a published dependent (file:.. in
 // package.json — resolves to ../dist at runtime through the real exports map),
 // but dev mode aliases straight to ../src so edits to Forma's content/library
@@ -132,7 +177,11 @@ export default defineConfig({
   // domain root and want '/' (the default). Set FORMA_BASE at build time; see
   // app/README.md's deployment section for exact per-host commands.
   base: process.env.FORMA_BASE ?? '/',
-  plugins: [hostEmbedBundle(), composedScenePages()],
+  plugins: [hostEmbedBundle(), composedScenePages(), compactShaders()],
+  build: {
+    minify: 'terser',
+    terserOptions: { compress: { passes: 3, inline: false } },
+  },
   define: { __FORMA_VERSION__: JSON.stringify(formaVersion) },
   resolve: {
     dedupe: ['three'],

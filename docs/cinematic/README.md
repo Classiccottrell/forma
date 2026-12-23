@@ -18,8 +18,8 @@ Read this first. Update it whenever a phase merges or a blocker clears.
 - **cc-webgl #8:** merge with a merge commit, not a squash, and keep branch `fix/matter-form-weights` until then. Forma's deploy builds the cc-webgl commit in `package.json` `ccWebgl.ref`, which lives only on that branch.
 - **Preset captures.** Stale captures blocked the Pages build on main. All 18 previews now pass `npm run presets:check` on `feat/cinematic-studio`. Refresh them after library changes using the [editor guide](../../app/README.md).
 - **Needs a Mac with Chrome:** preset captures, the visual review steps in `app/reviews/2026-12-2*`, and all shader, lighting, finish and Gas work. Cloud agents have no WebGL.
-- **Bundle budgets.** On `feat/cinematic-studio`, `npm run check:bundle` reports 838,203 bytes of JavaScript (224,934 gzip) for the lazy editor against limits of 820,000 (217,000 gzip). The route with context snapshot totals 991,454 bytes (275,164 gzip) against 975,000 (270,000 gzip). Raising limits needs Matt's approval.
-- **Next steps.** Review the Cinematic shots and resolve the bundle overage before starting the F1 finish chain and L1 rig model on a Mac. Palettes wait on Matt's names (see Open questions in roadmap.md).
+- **Bundle budgets.** The production build passes the existing limits. The lazy editor is 816,198 bytes (216,565 gzip), leaving 435 gzip bytes. The full route with context snapshot is 968,302 bytes (266,322 gzip).
+- **Next steps.** Review the Cinematic shots before starting the F1 finish chain and L1 rig model on a Mac. Palettes wait on Matt's names (see Open questions in roadmap.md).
 
 ## Files
 

@@ -36,6 +36,17 @@ try {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.addInitScript(() => {
     if (location.protocol.startsWith('http')) localStorage.setItem('forma:onboarding-dismissed', '1');
+    // A missed Three.js shader replacement can still compile. Check the code submitted for the editor canvas.
+    const hooks = window.__formaShaderHooks = { contactShadow: false, opticsMatter: false };
+    const gl = WebGL2RenderingContext.prototype;
+    const submit = gl.shaderSource;
+    gl.shaderSource = function (shader, source) {
+      if (this.canvas.matches?.('.viewport-host canvas')) {
+        hooks.contactShadow ||= /gl_FragColor\s*=\s*vec4\(\s*shadowColor\s*,[^;]*fragCoordZ[^;]*\*\s*darkness\s*\)/.test(source);
+        hooks.opticsMatter ||= /outgoingLight\s*=\s*opticsSurface\(/.test(source) && source.includes('matterHash(f)');
+      }
+      return submit.call(this, shader, source);
+    };
   });
   const option = name => page.getByRole('option', { name: new RegExp('^' + name + ',') });
   const selected = async name => assert.equal(await option(name).getAttribute('aria-selected'), 'true', name);
@@ -122,6 +133,7 @@ try {
   await cinematic.click();
   await selected('Optics');
   assert.deepEqual((await saved()).c.shapeParams, legacy.c.shapeParams);
+  assert.deepEqual(await page.evaluate(() => window.__formaShaderHooks), { contactShadow: true, opticsMatter: true });
   const portrait = await camera();
   assert.notDeepEqual(original, portrait);
   await undo();

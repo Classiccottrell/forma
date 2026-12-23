@@ -123,13 +123,18 @@ cd .. && npm test && npm run typecheck && npm run typecheck:harness && npm run b
 
 For browser checks, serve the production app with
 `npm run preview -- --host 127.0.0.1 --port 5183 --strictPort`, then run
-`node e2e/verify-home.mjs` and `node e2e/verify-m3.mjs` from `app/`.
+`node e2e/verify-home.mjs`, `node e2e/verify-m3.mjs` and
+`node e2e/verify-optics.mjs` from `app/`.
 `node e2e/verify-composed.mjs` also exercises a downloaded composition from disk;
 it needs the sibling `linefield/downloads` checkout described in that script.
 
 `check:bundle` measures the built homepage, editor and context snapshot chunks.
 Each has its own size limit, and all three together must fit within 975,000
 JavaScript bytes and 270,000 summed gzip bytes. New chunks need their own budget.
+
+Production builds use Terser and compact whitespace in static Three.js shaders.
+After a Three.js upgrade, check the production preview for contact shadows,
+Matter transitions and Optics shading. These features match shader text at runtime.
 
 | Target | Status | Caveat |
 | --- | --- | --- |
