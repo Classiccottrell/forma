@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, LENS_PRESETS, fovForLens, lensForFov, type AtmosphereSettings, type Composition, type MatterSettings } from 'forma';
+import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, LENS_PRESETS, fovForLens, lensForFov, type AtmosphereSettings, type Composition, type MatterSettings, type Preset } from 'forma';
 import { builtInPresets } from 'forma/content';
 import { DefinitionPicker } from './DefinitionPicker';
 import { ParamGroup } from './ParamGroup';
@@ -51,6 +51,7 @@ export function ControlPanel(props: ControlPanelProps) {
     export: false,
   });
   const [search, setSearch] = useState('');
+  const [offered, setOffered] = useState<Preset | null>(null);
   const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
   const [materialTab, setMaterialTab] = useState<'library' | 'settings'>('library');
   const presets = useMemo(() => builtInPresets(), []);
@@ -93,7 +94,8 @@ export function ControlPanel(props: ControlPanelProps) {
       />
 
       <Section id="presets" title="Presets" open={open.presets} onToggle={toggle}>
-        <PresetGallery presets={presets} onSelect={(p) => onApplyComposition(p.composition)} />
+        <PresetGallery presets={presets} onSelect={(p) => { onApplyComposition(p.composition); setOffered(p.shot ? p : null); }} />
+        {offered?.shot && <ShotOffer preset={offered} onUse={(patch) => { onPresentationChange(patch); setOffered(null); }} />}
       </Section>
 
       <Section id="texture" title="Texture" open={isOpen('texture', textureRegistry.list())} onToggle={toggle}>
@@ -353,6 +355,18 @@ const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3
 const FILLS = [['0.65', 'Close'], ['0.5', 'Medium'], ['0.25', 'Wide']] as const;
 const ANGLES = [['2', 'Eye level'], ['-6', 'Low'], ['30', 'High']] as const;
 const MOVES = [['none', 'Still'], ['drift', 'Drift'], ['push', 'Push in'], ['arc', 'Arc'], ['rise', 'Rise']] as const;
+
+/** A preset's suggested camera, offered after it is picked; the camera stays as it was
+ * until Use its shot is pressed. */
+function ShotOffer({ preset, onUse }: { preset: Preset; onUse(patch: Partial<PresentationState>): void }) {
+  const shot = preset.shot!;
+  const place = PLACEMENTS.find(([, , x, y]) => x === shot.anchor.x && y === shot.anchor.y)?.[1].toLowerCase() ?? 'custom placement';
+  const move = shot.move === 'none' ? 'still' : MOVES.find(([id]) => id === shot.move)![1].toLowerCase();
+  return <div className="shot-offer" data-testid="shot-offer">
+    <p className="control-help">{preset.name} suggests {shot.lensMm} mm, {place}, {move}.</p>
+    <button type="button" className="btn" onClick={() => onUse({ fov: fovForLens(shot.lensMm), azimuth: shot.azimuth, elevation: shot.elevation, anchorX: shot.anchor.x, anchorY: shot.anchor.y, fill: shot.fill, move: shot.move })}>Use its shot</button>
+  </div>;
+}
 
 function CameraControls({ value, onChange }: { value: PresentationState; onChange(patch: Partial<PresentationState>): void }) {
   const controls = [
