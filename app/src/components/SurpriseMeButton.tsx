@@ -1,14 +1,15 @@
-import type { Composition } from 'forma';
-import { surpriseMe } from 'forma/content';
+import type { Composition, Shot } from 'forma';
+import { surpriseMe, surpriseShot } from 'forma/content';
 
 export interface SurpriseMeButtonProps {
-  onApply(composition: Composition): void;
+  onApply(composition: Composition, shot: Shot): void;
 }
 
-/** Picks a coherent random `Composition` (roadmap §5) and applies it in one action. */
+/** Rolls a coherent random `Composition` and a camera shot (roadmap §5) and applies
+ * both in one action. */
 export function SurpriseMeButton({ onApply }: SurpriseMeButtonProps) {
   return (
-    <button type="button" className="btn" data-testid="surprise-me-btn" onClick={() => onApply(surpriseMe())}>
+    <button type="button" className="btn" data-testid="surprise-me-btn" onClick={() => onApply(surpriseMe(), surpriseShot())}>
       Surprise me
     </button>
   );

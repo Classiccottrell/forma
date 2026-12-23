@@ -1,4 +1,5 @@
-import type { Composition } from '../types.js';
+import type { Composition, Shot } from '../types.js';
+import type { CameraMove } from '../scene/cameraMoves.js';
 import { ATMOSPHERE_DEFAULTS } from '../runtime/atmosphereSettings.js';
 import { shapeRegistry, materialRegistry, environmentRegistry, effectRegistry } from '../registry/instances.js';
 
@@ -104,4 +105,23 @@ export function surpriseMe(): Composition {
     // Haze and dust read best against a dark backdrop; add them there half the time.
     ...(DARK_ENVIRONMENTS.has(environmentId) && Math.random() < 0.5 ? { atmosphere: { ...ATMOSPHERE_DEFAULTS } } : {}),
   };
+}
+
+// Shots (roadmap §5, Surprise Me rolls shots). Built from the same parts as the preset
+// shots: long lenses, the thirds and golden placements, a turn off square-on so flat
+// shapes don't read as cut-outs, and a slow move. Palette and form join the roll once
+// palettes and the Gas look land.
+const SHOT_LENSES = [50, 85, 85, 135];
+const SHOT_X = [0.5, 1 / 3, 2 / 3, 0.382, 0.618];
+const SHOT_ANGLES = [2, 6, 12, -6];
+const SHOT_MOVES: CameraMove[] = ['none', 'drift', 'push', 'arc', 'rise'];
+
+/** A random camera shot for Surprise Me: never square-on, and a low angle only on a
+ * long lens, as in the presets. */
+export function surpriseShot(): Shot {
+  const elevation = pick(SHOT_ANGLES);
+  const lensMm = elevation < 0 ? 135 : pick(SHOT_LENSES);
+  const x = pick(SHOT_X);
+  const azimuth = (Math.random() < 0.5 ? -1 : 1) * (10 + Math.round(Math.random() * 25));
+  return { lensMm, azimuth, elevation, anchor: { x, y: 0.5 }, fill: x === 0.5 ? 0.45 : 0.5, move: pick(SHOT_MOVES) };
 }
