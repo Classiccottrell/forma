@@ -7,6 +7,7 @@ import { ExportPanel } from './ExportPanel';
 import { PresetGallery } from './PresetGallery';
 import type { FormaScene } from 'forma';
 import type { PresentationState } from './Viewport';
+import { shotPresentation } from '../shot';
 
 export interface ControlPanelProps {
   collapsed: boolean;
@@ -364,7 +365,7 @@ function ShotOffer({ preset, onUse }: { preset: Preset; onUse(patch: Partial<Pre
   const move = shot.move === 'none' ? 'still' : MOVES.find(([id]) => id === shot.move)![1].toLowerCase();
   return <div className="shot-offer" data-testid="shot-offer">
     <p className="control-help">{preset.name} suggests {shot.lensMm} mm, {place}, {move}.</p>
-    <button type="button" className="btn" onClick={() => onUse({ fov: fovForLens(shot.lensMm), azimuth: shot.azimuth, elevation: shot.elevation, anchorX: shot.anchor.x, anchorY: shot.anchor.y, fill: shot.fill, move: shot.move })}>Use its shot</button>
+    <button type="button" className="btn" onClick={() => onUse(shotPresentation(shot))}>Use its shot</button>
   </div>;
 }
 

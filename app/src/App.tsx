@@ -6,6 +6,7 @@ import { useFormaRuntime, defaultComposition, ensureContentRegistered } from './
 import { DEFAULT_PRESENTATION, Viewport, type PresentationState } from './components/Viewport';
 import { ControlPanel, orderByStage } from './components/ControlPanel';
 import { SurpriseMeButton } from './components/SurpriseMeButton';
+import { shotPresentation } from './shot';
 import { OnboardingHint } from './components/OnboardingHint';
 import { currentView, presentationFromView, readSceneLink, sceneLink } from './sceneLink';
 import { useReducedMotion } from './hooks/useReducedMotion';
@@ -255,7 +256,7 @@ export default function App() {
         <div className="brand">
           for<em>ma</em>
         </div>
-        <SurpriseMeButton onApply={applyComposition} />
+        <SurpriseMeButton onApply={(composition, shot) => { applyComposition(composition); setPresentation((current) => ({ ...current, ...shotPresentation(shot) })); }} />
         <button type="button" className="btn" onClick={undo} disabled={historyRef.current.past.length === 0} aria-label="Undo last change">Undo</button>
         <button type="button" className="btn" onClick={redo} disabled={historyRef.current.future.length === 0} aria-label="Redo last change">Redo</button>
         <button

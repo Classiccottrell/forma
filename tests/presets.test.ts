@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { serializeComposition, deserializeComposition, shapeRegistry, materialRegistry, environmentRegistry, effectRegistry } from '../src/index.js';
 import { builtInPresets } from '../src/content/presets.js';
-import { surpriseMe, isLegible } from '../src/content/surpriseMe.js';
+import { surpriseMe, surpriseShot, isLegible } from '../src/content/surpriseMe.js';
 import { ensureHarnessContentRegistered } from './testUtils.js';
 
 ensureHarnessContentRegistered();
@@ -93,6 +93,25 @@ describe('surpriseMe', () => {
       seen.add(`${c.shapeId}|${c.materialId}|${c.environmentId}`);
     }
     expect(seen.size).toBeGreaterThan(1);
+  });
+});
+
+describe('surpriseShot', () => {
+  it('rolls a shot from the preset parts: never square-on, low only on a long lens', () => {
+    const lenses = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      const shot = surpriseShot();
+      lenses.add(shot.lensMm);
+      expect([50, 85, 135]).toContain(shot.lensMm);
+      expect(Math.abs(shot.azimuth)).toBeGreaterThanOrEqual(10);
+      expect(Math.abs(shot.azimuth)).toBeLessThanOrEqual(35);
+      if (shot.elevation < 0) expect(shot.lensMm).toBe(135);
+      expect(shot.anchor.x).toBeGreaterThan(0.3);
+      expect(shot.anchor.x).toBeLessThan(0.7);
+      expect(shot.fill).toBeGreaterThanOrEqual(0.45);
+      expect(['none', 'drift', 'push', 'arc', 'rise']).toContain(shot.move);
+    }
+    expect(lenses.size).toBe(3);
   });
 });
 
