@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "sourceHash": "fc335d9e116acc17330500fdea354c7c31316b54fa032073d9f25b802d3da09f",
-  "bundleHash": "a0377f004cff81972d9750f9dd48ea305b3117decc280caa73df4bbf7ff7e070",
+  "sourceHash": "5b04c7f0b9b4623ecafbc159138136a93b14a5cc8dfbdeaced60c97a53699b8d",
+  "bundleHash": "66a2e91a7521bb74c8097d63438113937153ec4b06f2426cc2bada8dea5688db",
   "captures": [
     {
       "id": "optical-glass",
@@ -13,7 +13,7 @@
     },
     {
       "id": "water-study",
-      "sha256": "28a1447a0451ad1fd9ed49c4cb5dd8267d3ac3e8b33f3095a1cc82a391080c7b"
+      "sha256": "78e42602f0d478a42e83b34f10d82bc518e785f2f37bc0b4e3beb3ac6c3a4fa6"
     },
     {
       "id": "chrome-blob-gradient-sky",
@@ -21,11 +21,11 @@
     },
     {
       "id": "holographic-gas-midnight",
-      "sha256": "11a6c60a741b277b640ca7f69f2f19d36f1be72412c760b955e202e774a677e7"
+      "sha256": "650a3cd00c95b6e9cb7e9d3237a1a307b9cd18e10184db6994e726715d42e864"
     },
     {
       "id": "liquid-copper-softbox",
-      "sha256": "ea83378e7f4fc7a3b72b5a858752a2475ab9c54441216f12669a0266a0e80ce4"
+      "sha256": "9fbdabcd698b26033d8fc9f7644c9a89077edf4087f53ab6a467db42e8c12a6e"
     },
     {
       "id": "clay-pill-softbox",
@@ -33,7 +33,7 @@
     },
     {
       "id": "ceramic-card-studio",
-      "sha256": "eec9bb3fa1528b74980cd972f3076968720ee0248e35509fe13a2bf4c48104de"
+      "sha256": "bd279c5d1fd0fb7bf1cd1c6c0126772645ce3da90c0e0868d86791a9a4114a3d"
     },
     {
       "id": "chrome-badge-studio",
@@ -49,7 +49,7 @@
     },
     {
       "id": "obsidian-gem-midnight",
-      "sha256": "78033231f3a7aa87e447927bf05a03e40fa901911a77cbeeb2a4041530052a54"
+      "sha256": "f87d6163244fd8143d510d4d9f5fb7701d577fcf2dd3d542cb96e5ea1ac20ff2"
     },
     {
       "id": "toon-star-gradient-sky",
@@ -57,7 +57,7 @@
     },
     {
       "id": "gold-torus-softbox",
-      "sha256": "9caf43e88be797feb4074a99b7c08d980918d8049b63937d2f8745be35f7efca"
+      "sha256": "c9f2f0af4442abdb8669992015681b461480762a1887b1713d231604645d9efb"
     }
   ]
 }
