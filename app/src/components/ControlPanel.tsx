@@ -1,13 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry, MATTER_DEFAULTS, ATMOSPHERE_DEFAULTS, LENS_PRESETS, fovForLens, lensForFov, type AtmosphereSettings, type Composition, type MatterSettings, type Preset } from 'forma';
-import { builtInPresets } from 'forma/content';
 import { DefinitionPicker } from './DefinitionPicker';
 import { ParamGroup } from './ParamGroup';
 import { ExportPanel } from './ExportPanel';
 import { PresetGallery } from './PresetGallery';
 import type { FormaScene } from 'forma';
 import type { PresentationState } from './Viewport';
-import { shotPresentation } from '../shot';
 
 export interface ControlPanelProps {
   collapsed: boolean;
@@ -17,7 +15,11 @@ export interface ControlPanelProps {
   onParamChange(slot: 'shapeParams' | 'materialParams' | 'textureParams' | 'environmentParams', key: string, value: Composition['shapeParams'][string]): void;
   onEffectStageSelect(stageIds: string[], id: string): void;
   onEffectParamChange(id: string, key: string, value: Composition['shapeParams'][string]): void;
-  onApplyComposition(composition: Composition): void;
+  presets: Preset[];
+  cinematic: boolean;
+  offered?: Preset;
+  onSelectPreset(preset: Preset): void;
+  onUseShot(): void;
   onImportComposition(composition: Composition): void;
   presentation: PresentationState;
   onPresentationChange(patch: Partial<PresentationState>): void;
@@ -32,12 +34,13 @@ export interface ControlPanelProps {
 }
 
 type SectionId = 'presets' | 'shape' | 'matter' | 'cursor' | 'material' | 'texture' | 'environment' | 'atmosphere' | 'effects' | 'camera' | 'export';
-type ShapeFilter = 'all' | 'solid' | 'flat';
+type ShapeFilter = 'all' | 'solid' | 'flat' | 'optics';
 
 /** Collapsible sections container: Shape / Material / Environment / Effects / Export.
  * Search box filters visible definitions by label/category (roadmap §6). */
 export function ControlPanel(props: ControlPanelProps) {
-  const { collapsed, composition, scene, presentation, onPresentationChange, onSlotSelect, onParamChange, onEffectStageSelect, onEffectParamChange, onApplyComposition, onImportComposition, onMatterChange, onAtmosphereChange, onScrollPreview, spin = 0 } = props;
+  const { collapsed, composition, scene, presentation, onPresentationChange, onSlotSelect, onParamChange, onEffectStageSelect, onEffectParamChange, onImportComposition, onMatterChange, onAtmosphereChange, onScrollPreview, spin = 0 } = props;
+  const { presets, offered, onSelectPreset, onUseShot, cinematic } = props;
   const [open, setOpen] = useState<Record<SectionId, boolean>>({
     presets: false,
     shape: true,
@@ -52,10 +55,8 @@ export function ControlPanel(props: ControlPanelProps) {
     export: false,
   });
   const [search, setSearch] = useState('');
-  const [offered, setOffered] = useState<Preset | null>(null);
   const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
   const [materialTab, setMaterialTab] = useState<'library' | 'settings'>('library');
-  const presets = useMemo(() => builtInPresets(), []);
 
   function toggle(id: SectionId) {
     setOpen((o) => ({ ...o, [id]: !o[id] }));
@@ -65,9 +66,9 @@ export function ControlPanel(props: ControlPanelProps) {
   const materialDef = materialRegistry.require(composition.materialId);
   const textureDef = textureRegistry.require(composition.textureId ?? 'none');
   const shapeEntries = shapeRegistry.list().filter((entry) => {
-    if (shapeFilter === 'solid') return ['primitive', 'organic', 'faceted', 'parametric', 'lathe'].includes(entry.category);
+    if (shapeFilter === 'solid') return ['primitive', 'organic', 'faceted', 'parametric', 'lathe', 'optics'].includes(entry.category);
     if (shapeFilter === 'flat') return ['ui', 'extruded', 'symbol', 'emoji symbol'].includes(entry.category);
-    return true;
+    return shapeFilter === 'all' || entry.category === shapeFilter;
   });
 
   // While searching, force-open any section with a match instead of mutating `open`
@@ -95,8 +96,8 @@ export function ControlPanel(props: ControlPanelProps) {
       />
 
       <Section id="presets" title="Presets" open={open.presets} onToggle={toggle}>
-        <PresetGallery presets={presets} onSelect={(p) => { onApplyComposition(p.composition); setOffered(p.shot ? p : null); }} />
-        {offered?.shot && <ShotOffer preset={offered} onUse={(patch) => { onPresentationChange(patch); setOffered(null); }} />}
+        <PresetGallery presets={presets} onSelect={onSelectPreset} />
+        {offered?.shot && <ShotOffer preset={offered} onUse={onUseShot} />}
       </Section>
 
       <Section id="texture" title="Texture" open={isOpen('texture', textureRegistry.list())} onToggle={toggle}>
@@ -107,8 +108,8 @@ export function ControlPanel(props: ControlPanelProps) {
       </Section>
 
       <Section id="shape" title="Shape" open={isOpen('shape', shapeRegistry.list())} onToggle={toggle}>
-        <div className="filter-tabs" role="tablist" aria-label="Shape categories">
-          {(['all', 'solid', 'flat'] as ShapeFilter[]).map((filter) => (
+        <div className="filter-tabs" role="tablist" aria-label="Shape categories" data-shape-filter={q ? undefined : shapeFilter}>
+          {(['all', 'solid', 'flat', 'optics'] as ShapeFilter[]).map((filter) => (
             <button key={filter} type="button" role="tab" aria-selected={shapeFilter === filter} className={shapeFilter === filter ? 'active' : ''} onClick={() => setShapeFilter(filter)}>
               {filter[0].toUpperCase() + filter.slice(1)}
             </button>
@@ -124,6 +125,7 @@ export function ControlPanel(props: ControlPanelProps) {
           onSelect={(id) => onSlotSelect('shapeId', id)}
           filter={search}
           kind="shape"
+          cinematic={cinematic}
         />
       </Section>
 
@@ -359,13 +361,13 @@ const MOVES = [['none', 'Still'], ['drift', 'Drift'], ['push', 'Push in'], ['arc
 
 /** A preset's suggested camera, offered after it is picked; the camera stays as it was
  * until Use its shot is pressed. */
-function ShotOffer({ preset, onUse }: { preset: Preset; onUse(patch: Partial<PresentationState>): void }) {
+function ShotOffer({ preset, onUse }: { preset: Preset; onUse(): void }) {
   const shot = preset.shot!;
   const place = PLACEMENTS.find(([, , x, y]) => x === shot.anchor.x && y === shot.anchor.y)?.[1].toLowerCase() ?? 'custom placement';
   const move = shot.move === 'none' ? 'still' : MOVES.find(([id]) => id === shot.move)![1].toLowerCase();
   return <div className="shot-offer" data-testid="shot-offer">
-    <p className="control-help">{preset.name} suggests {shot.lensMm} mm, {place}, {move}.</p>
-    <button type="button" className="btn" onClick={() => onUse(shotPresentation(shot))}>Use its shot</button>
+    <p className="control-help">{preset.name} suggests {Math.round(shot.lensMm)} mm, {place}, {move}.</p>
+    <button type="button" className="btn" onClick={onUse}>Use its shot</button>
   </div>;
 }
 

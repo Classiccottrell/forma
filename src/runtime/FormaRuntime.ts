@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ResourceRegistry } from 'cc-webgl';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { loadTexturePack, type LoadedTexturePack, type TexturePackLoader } from '../texture/loader.js';
 import type { Composition, EnvironmentHandle, EffectHandle, TextureHandle } from '../types.js';
 import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, effectRegistry } from '../registry/instances.js';
@@ -16,6 +17,10 @@ import { approach, introScale, tiltTarget } from './presence.js';
 interface Slot<H> {
   registry: ResourceRegistry;
   handle: H | null;
+}
+
+export function hasOpticsMotion(c: Composition): boolean {
+  return c.materialId === 'optics' && !c.matter && shapeRegistry.get(c.shapeId)?.category === 'optics';
 }
 
 /** `deserializeComposition` accepts omitted environment params — every
@@ -69,6 +74,7 @@ export class FormaRuntime {
   readonly renderer: THREE.WebGLRenderer;
   readonly composer?: EffectComposer;
   private readonly ensureOutputPassLast?: () => void;
+  private bypassedOutput?: OutputPass;
   readonly resources: ResourceRegistry;
   readonly mesh: THREE.Mesh;
   private readonly disposeExternal?: () => void;
@@ -94,6 +100,7 @@ export class FormaRuntime {
   private disposed = false;
   private readonly presenceOn: boolean;
   private introElapsed = 0;
+  private opticsTime: number | null = null;
   private tilt = { x: 0, y: 0 };
   private tiltPointer: { x: number; y: number } | null = null;
   private frameScaleValue = 1;
@@ -175,8 +182,18 @@ export class FormaRuntime {
     const target = tiltTarget(this.tiltPointer);
     this.tilt.x = approach(this.tilt.x, target.x, dt, 6);
     this.tilt.y = approach(this.tilt.y, target.y, dt, 6);
-    this.mesh.rotation.x = this.tilt.x;
-    this.mesh.rotation.y = this.tilt.y;
+    if (this.opticsTime === null) {
+      this.mesh.rotation.x = this.tilt.x;
+      this.mesh.rotation.y = this.tilt.y;
+    } else {
+      this.opticsTime += dt;
+      const t = this.opticsTime;
+      this.mesh.rotation.set(
+        this.tilt.x + 0.092 * Math.sin(t * 0.41),
+        this.tilt.y - 0.235 * Math.sin(t * 0.38),
+        0.18 * Math.sin(t * 0.26),
+      );
+    }
   }
 
   /** @deprecated Use `update`, which also renders the contact shadow. */
@@ -296,6 +313,24 @@ export class FormaRuntime {
 
     this.matter.apply(next.matter);
     this.atmosphere.apply(next.atmosphere);
+    if (this.presenceOn && (shapeChanged || materialChanged || !!next.matter !== !!prev?.matter)) {
+      if (this.opticsTime !== null) this.mesh.rotation.set(this.tilt.x, this.tilt.y, 0);
+      this.opticsTime = hasOpticsMotion(next) ? 0 : null;
+    }
+    // The studio shader already rolls off its highlights. With no post passes, draw
+    // straight to the multisampled canvas so the narrow plates keep their edges.
+    if (this.bypassedOutput) {
+      this.bypassedOutput.enabled = true;
+      this.bypassedOutput = undefined;
+    }
+    if (this.composer && next.materialId === 'optics' && !next.matter && !next.atmosphere) {
+      const passes = this.composer.passes;
+      const output = passes[passes.length - 1];
+      if (output instanceof OutputPass && output.enabled && !passes.some((p, i) => i > 0 && p !== output && p.enabled)) {
+        output.enabled = false;
+        this.bypassedOutput = output;
+      }
+    }
     if (!next.matter) this.mesh.visible = true;
     this._current = next;
   }
@@ -303,6 +338,7 @@ export class FormaRuntime {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.bypassedOutput) this.bypassedOutput.enabled = true;
     this.invalidateTexturePackLoad();
     this.invalidateEnvironmentLoad();
     this.shapeSlot.registry.disposeAll();

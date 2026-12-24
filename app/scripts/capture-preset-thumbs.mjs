@@ -15,6 +15,7 @@ mkdirSync(OUT, { recursive: true });
 const dist = (file) => import(pathToFileURL(resolve(APP, '../dist', file)).href);
 const content = await dist('content/index.js');
 const { generateEmbedCode } = await dist('runtime/embed.js');
+const { fovForLens } = await dist('scene/framing.js');
 content.registerAllContent();
 
 const browser = await chromium.launch({
@@ -45,11 +46,14 @@ try {
       page.on('pageerror', error => errors.push(String(error)));
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       await page.goto(ORIGIN, { waitUntil: 'domcontentloaded' });
+      const shot = preset.tags?.includes('optics') && preset.shot;
       const snippet = generateEmbedCode(preset.composition, {
         libraryUrl: `${ORIGIN}/embed/forma.js`,
         assetBase: `${ORIGIN}/`,
         height: '100vh',
-        view: { fill: 0.56, azimuth: 20, elevation: 8 },
+        view: shot
+          ? { fov: fovForLens(shot.lensMm), azimuth: shot.azimuth, elevation: shot.elevation, anchor: shot.anchor, fill: shot.fill, shadow: { enabled: false, strength: 0, softness: 0 } }
+          : { fill: 0.56, azimuth: 20, elevation: 8 },
       });
       await page.setContent(`<!doctype html><html><body style="margin:0;background:#0c1019">${snippet}</body></html>`, { waitUntil: 'load' });
       await page.waitForSelector('[data-forma-ready]', { state: 'attached', timeout: 90_000 });

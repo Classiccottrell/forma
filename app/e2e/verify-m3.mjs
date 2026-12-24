@@ -228,9 +228,10 @@ async function main() {
     record('material settings: surface preset selection is live', surfaceSelected === 'true', `selected=${surfaceSelected}`);
 
     await page.getByTestId('section-header-camera').click();
-    await page.getByLabel('Lens').fill('35');
+    await page.getByRole('slider', { name: 'Lens', exact: true }).fill('35');
     const fov = await page.evaluate(() => window.__formaDebug?.camera?.fov);
-    record('presentation: lens control updates the live camera', Math.abs(Number(fov) - 35) < 0.01, `fov=${fov}`);
+    const expectedFov = 2 * Math.atan(12 / 35) * 180 / Math.PI; // 35 mm lens on a 24 mm tall sensor
+    record('presentation: lens control updates the live camera', Math.abs(Number(fov) - expectedFov) < 0.01, `fov=${fov}`);
 
     await page.getByRole('button', { name: 'Reset composition' }).click();
     const shapeGrid = page.getByTestId('section-header-shape').locator('xpath=following-sibling::div[1]//div[contains(@class,"picker-grid")]');

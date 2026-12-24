@@ -182,3 +182,93 @@ describe('every shape faces outward', () => {
     geometry.dispose();
   });
 });
+
+describe('polished edges', () => {
+  it.each(['pill', 'ring', 'plus'])('%s has smooth round walls and planar caps', (id) => {
+    for (const params of [{}, { roundness: 0, bevelEnabled: false }]) {
+      const g = build(id, params);
+      const n = g.getAttribute('normal');
+      const end = g.groups[0].count;
+      expect(n.array.every(Number.isFinite)).toBe(true);
+      for (let i = 0; i < end; i++) expect(Math.abs(n.getZ(i))).toBeCloseTo(1);
+      let smooth = false;
+      for (let i = end; i < n.count; i += 3) {
+        if (Math.abs(n.getX(i) - n.getX(i + 1)) > 0.001) smooth = true;
+      }
+      expect(smooth).toBe(true);
+      g.dispose();
+    }
+  });
+
+  it('matches normal vectors across the Coin seam', () => {
+    const g = build('badge');
+    const n = g.getAttribute('normal');
+    const row = n.count / 129;
+    expect(Number.isInteger(row)).toBe(true);
+    for (let i = 0; i < row; i++) {
+      const a = new THREE.Vector3().fromBufferAttribute(n, i);
+      const b = new THREE.Vector3().fromBufferAttribute(n, n.count - row + i);
+      expect(a.distanceTo(b)).toBeLessThan(1e-6);
+    }
+    g.dispose();
+  });
+});
+
+describe('tube resolution', () => {
+  it.each([
+    ['torus', { radialSegments: 10 }, 80, 10],
+    ['torus', { radialSegments: 64 }, 80, 32],
+    ['knot', {}, 256, 32],
+    ['spiral', { turns: 3.5 }, 3.5 * 48, 24],
+    ['spiral', { turns: 20 }, 8 * 48, 24],
+    ['spring', { turns: 6.5 }, 6.5 * 48, 24],
+    ['spring', { turns: 20 }, 12 * 48, 24],
+  ] as const)('%s respects the curve and slider limits for %j', (id, params, length, radial) => {
+    const geometry = build(id, params);
+    expect(geometry.getAttribute('position').count).toBe((length + 1) * (radial + 1));
+    expect(geometry.getIndex()!.count).toBe(length * radial * 6);
+    geometry.dispose();
+  });
+});
+
+describe('Optics sculptures', () => {
+  ensureHarnessContentRegistered();
+
+  it.each([
+    ['ribbon-knot', 'plates', 196, 48 * 6 + 2, 48 * 12, [0.018145, 0.532904, 0.408339]],
+    ['wave-frames', 'frames', 81, 64 * 10, 64 * 20, [0.172622, 1.868756, -1.431273]],
+    ['iris-stack', 'plates', 33, 76 * 10, 76 * 20, [-0.917378, 1.237173, 0.280350]],
+    ['orbit-rings', 'rings', 19, 160 * 10, 160 * 20, [-1.205695, 1.258010, -0.252147]],
+  ] as const)('%s keeps the original pose, plate density and closed bevels', (id, key, count, vertices, faces, landmark) => {
+    const def = shapeRegistry.require(id);
+    expect(def.defaultParameters[key]).toBe(count);
+    for (const params of corners(id, Object.keys(def.parameterSchema))) {
+      const geometry = build(id, params);
+      const total = Number(params[key] ?? count);
+      const index = geometry.getIndex()!;
+      expect(index.array).toBeInstanceOf(Uint16Array);
+      expect(index.count).toBe(total * faces * 3);
+      expect(total * vertices).toBeLessThan(65536);
+      if (params[key] === undefined) {
+        // Outer edge one third along the original sculpture, after studio.js turn().
+        const sample = Math.floor(count / 3) * vertices + 2;
+        const point = new THREE.Vector3().fromBufferAttribute(geometry.getAttribute('position'), sample);
+        expect(point.distanceTo(new THREE.Vector3(...landmark))).toBeLessThan(1e-5);
+      }
+      for (const [name, size] of Object.entries({ position: 3, normal: 3, uv: 2, optics: 4 })) {
+        const attr = geometry.getAttribute(name);
+        expect(attr.itemSize).toBe(size);
+        expect(attr.count).toBe(total * vertices);
+        expect(attr.array.every(Number.isFinite)).toBe(true);
+      }
+      // All plates use the same indexed topology. Check its winding once per
+      // parameter combination, without expanding an entire sculpture to triangle soup.
+      const plate = new THREE.BufferGeometry();
+      plate.setAttribute('position', geometry.getAttribute('position'));
+      plate.setIndex(new THREE.BufferAttribute(index.array.subarray(0, faces * 3), 1));
+      expect(solidProblems(plate), JSON.stringify(params)).toEqual([]);
+      plate.dispose();
+      geometry.dispose();
+    }
+  });
+});

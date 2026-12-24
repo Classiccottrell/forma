@@ -149,10 +149,13 @@ generative line-art backgrounds project) on the page, so the two can share a sce
 
 ## Status
 **M0–M4 complete; live at https://classiccottrell.github.io/forma/. Current milestone:
-V2 — Matter (below), which absorbs the R1 review findings. The shape catalog is fixed at
-30 shapes (owner decision, 2026-11-08; Bevelled Box and SVG Import removed 2026-11-09).**
+V2 — Matter (below), which absorbs the R1 review findings. The owner set the
+30-shape baseline on 2026-11-08. Bevelled Box and SVG Import were removed on 2026-11-09.**
 
-Current content: 30 shapes / 21 materials / 8 textures / 10 environments / 9 effects.
+Four Optics sculptures join the original 30 shapes. The editor has
+34 shapes, 22 materials, 8 textures, 14 environments, 9 effects
+and 18 presets. C3 offers a camera shot with each preset. The separate Cinematic
+control applies a matching look and shot while browsing shapes.
 
 ## V2 — Matter (current)
 
@@ -650,6 +653,7 @@ bootstrap consolidated to a single owned path.
 
 | Date       | Update |
 |------------|--------|
+| 2026-12-23 | Cinematic Studio adds opt-in lighting and camera shots to the original 30 shapes and four Optics sculptures. Surprise me restores the composition and camera together on undo and redo. [Review all 34 renders](app/reviews/2026-12-23-cinematic-studio/contact-sheet.png). |
 | 2026-12-22 | Cinematic C3, stacked on C4: each built-in preset suggests a shot (lens, angle, placement, fill, move) that the editor offers with Use its shot; picking a preset never moves the camera (owner's call). 193/193 tests (1 new). Editor route 267,049 / 270,000 gzip, JavaScript 970,427 / 975,000 ([review](app/reviews/2026-12-22-c3-shots/README.md)). |
 | 2026-12-22 | Cinematic C4, stacked on C2: Drift, Push in, Arc and Rise camera moves in the editor and embeds, looping back to the start, held by a drag, and taken off for exports, previews and saved angles. 192/192 tests (4 new). Editor route 266,558 / 270,000 gzip ([review](app/reviews/2026-12-22-c4-moves/README.md)). |
 | 2026-12-22 | Cinematic C2, stacked on C1: Placement (centre, thirds, golden points), Fill (close, medium, wide) and Angle presets in the Camera section, plus framing guides in the toolbelt. `Framing.anchor` is now relative to the visible area. 188/188 tests (2 new). Editor route 265,889 / 270,000 gzip ([review](app/reviews/2026-12-22-c2-anchors/README.md)). |

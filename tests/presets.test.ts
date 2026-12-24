@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { serializeComposition, deserializeComposition, shapeRegistry, materialRegistry, environmentRegistry, effectRegistry } from '../src/index.js';
-import { builtInPresets } from '../src/content/presets.js';
-import { surpriseMe, surpriseShot, isLegible } from '../src/content/surpriseMe.js';
+import { builtInPresets, cinematicStudy, surpriseMe, surpriseShot, isLegible } from '../src/content/index.js';
+import { fovForLens } from '../src/scene/framing.js';
 import { ensureHarnessContentRegistered } from './testUtils.js';
 
 ensureHarnessContentRegistered();
@@ -17,6 +17,21 @@ describe('built-in presets', () => {
   it('every preset id is unique', () => {
     const ids = presets.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('opens with the four Optics studies and their distinct palettes', () => {
+    const optics = presets.filter((preset) => preset.tags?.includes('optics'));
+    expect(presets.slice(0, 4)).toEqual(optics);
+    expect(optics.map(({ id, composition }) => {
+      const { shapeId, materialId, environmentId, materialParams } = composition;
+      expect([shapeRegistry.require(shapeId).category, materialId, environmentId]).toEqual(['optics', 'optics', 'midnight']);
+      return [id, shapeId, materialParams.color, materialParams.shine, materialParams.fire, materialParams.scan];
+    })).toEqual([
+      ['optics-knot', 'ribbon-knot', '#021aa8', '#0bffe5', '#ff4a0a', false],
+      ['optics-wave', 'wave-frames', '#910901', '#ff9918', '#ff0e05', false],
+      ['optics-iris', 'iris-stack', '#15474a', '#91faf0', '#96ff0a', true],
+      ['optics-orbit', 'orbit-rings', '#470994', '#577dff', '#ff0b36', false],
+    ]);
   });
 
   it('covers the curated UI shape set', () => {
@@ -49,6 +64,48 @@ describe('built-in presets', () => {
       expect(preset.version).toBe(1);
       expect(preset.name.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('cinematic studies', () => {
+  it('offers a separate, editable Optics shot for each original shape', () => {
+    const presets = builtInPresets();
+    const originals = shapeRegistry.list().filter((shape) => shape.category !== 'optics');
+    const resolution: Record<string, Record<string, number>> = {
+      sphere: { detail: 6 }, box: { roundness: 0.09, segments: 8 },
+      pill: { smoothness: 8 }, card: { smoothness: 8 }, tab: { smoothness: 8 },
+      torus: { radialSegments: 32 }, capsule: { radialSegments: 32 },
+      cone: { radialSegments: 32 }, cylinder: { radialSegments: 32 }, vase: { radialSegments: 48 },
+    };
+    expect(originals).toHaveLength(30);
+    for (const shape of originals) {
+      const defaults = { ...shape.defaultParameters };
+      const study = cinematicStudy(shape.id)!;
+      expect(study, shape.id).toBeDefined();
+      expect(presets.some((preset) => preset.id === study.id)).toBe(false);
+      const { composition, shot } = study;
+      expect(composition).toMatchObject({ shapeId: shape.id, materialId: 'optics' });
+      expect(composition.shapeParams).toEqual({ ...defaults, ...resolution[shape.id] });
+      expect(shape.defaultParameters).toEqual(defaults);
+      expect(deserializeComposition(serializeComposition(composition))).toEqual(composition);
+      expect(shot!.lensMm).toBeGreaterThanOrEqual(85);
+      expect(shot!.lensMm).toBeLessThanOrEqual(135);
+      expect(shot!.fill).toBeGreaterThanOrEqual(0.72);
+      expect(shot!.fill).toBeLessThanOrEqual(0.87);
+      expect(['drift', 'push', 'rise']).toContain(shot!.move);
+    }
+  });
+
+  it('reuses the four original studio poses without a second camera move', () => {
+    for (const preset of builtInPresets().filter((p) => p.tags?.includes('optics'))) {
+      expect(cinematicStudy(preset.composition.shapeId)).toEqual(preset);
+      expect(fovForLens(preset.shot!.lensMm)).toBeCloseTo(20);
+      expect(preset.shot).toMatchObject({ azimuth: 0, elevation: 0, anchor: { x: 0.5, y: 0.5 }, fill: 0.9, move: 'none' });
+    }
+  });
+
+  it('ignores unrecognised shape ids in links', () => {
+    for (const id of ['', 'unknown', 'constructor', '__proto__']) expect(cinematicStudy(id)).toBeUndefined();
   });
 });
 

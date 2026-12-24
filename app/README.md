@@ -20,6 +20,28 @@ Routes: `/` (homepage) and `/editor` (the editor, its own chunk). The homepage h
 one of the composed scenes (a different one each visit), which the build writes to
 `scenes/<id>.html`.
 
+**Cinematic.** Open `/editor` for the usual Chrome Soft Blob.
+Choose **Cinematic** beside **Open a study** to apply a finish and camera to the
+current shape. Each shape in the grid now previews its own shot. **All** keeps
+the original 30 shapes first and the four Optics sculptures last. Turn Cinematic
+off to keep the current look while editing, or use **Undo** to restore the previous
+composition and view. Changing a finish, lighting or camera setting also ends
+automatic styling. Dragging still orbits the object.
+
+Open `/editor#cinematic=torus` to start with a particular shape. Replace `torus`
+with any registered shape ID. Original sculpture links open their own camera poses
+at `/editor#preset=optics-knot`, `/editor#preset=optics-wave`,
+`/editor#preset=optics-iris` and `/editor#preset=optics-orbit`. Choosing a preset
+through **Open a study** or **Presets** keeps your camera. Choose **Use its shot**
+inside **Presets** to accept the suggested view. Share edits through **Export**.
+
+**Surprise me** changes the composition and camera together. **Undo** and
+**Redo** restore both in a single step.
+
+The four Optics sculptures sway gently in the editor, hosted embeds and standalone
+HTML. Reduced motion keeps them still and allows dragging. PNG exports capture
+the resting pose from the chosen camera angle.
+
 **Changing the homepage's linefield backgrounds.**
 - *Improve a background:* change the piece in linefield. Forma's build takes each scene's
   background from linefield's live downloads, so the next deploy carries it. Deploys run
@@ -101,13 +123,18 @@ cd .. && npm test && npm run typecheck && npm run typecheck:harness && npm run b
 
 For browser checks, serve the production app with
 `npm run preview -- --host 127.0.0.1 --port 5183 --strictPort`, then run
-`node e2e/verify-home.mjs` and `node e2e/verify-m3.mjs` from `app/`.
+`node e2e/verify-home.mjs`, `node e2e/verify-m3.mjs` and
+`node e2e/verify-optics.mjs` from `app/`.
 `node e2e/verify-composed.mjs` also exercises a downloaded composition from disk;
 it needs the sibling `linefield/downloads` checkout described in that script.
 
 `check:bundle` measures the built homepage, editor and context snapshot chunks.
 Each has its own size limit, and all three together must fit within 975,000
 JavaScript bytes and 270,000 summed gzip bytes. New chunks need their own budget.
+
+Production builds use Terser and compact whitespace in static Three.js shaders.
+After a Three.js upgrade, check the production preview for contact shadows,
+Matter transitions and Optics shading. These features match shader text at runtime.
 
 | Target | Status | Caveat |
 | --- | --- | --- |
@@ -222,18 +249,14 @@ README.
 
 ## Current H3 roadmap status
 
-The H3 polish slice remains active across the shape catalog. The reference-driven
-control taxonomy, camera presentation controls, lighting controls, directional-light
-placement, Material Library / Settings views, the full-control Physical Studio
-material, and three additional environments are now in place. Remaining work includes
-the ordered Texture / Colour / Finish effect pipeline, picker reference-card polish,
-broader content expansion, lifecycle hardening, and final browser QA.
-Presentation backdrops, floor-shadow controls, and composition undo/redo are also live.
+The editor includes 34 shapes, 22 materials, 8 textures, 14 environments, 9 effects and
+18 presets. H3 includes the Material Library and Settings, Physical Studio,
+directional lighting, Texture → Colour → Finish stages, presentation backdrops,
+floor shadows and undo/redo. See the [roadmap](../BRIEF.md) for remaining work.
 
 ## Known limitations
 
 - SVG upload was dropped (2026-11-09); every shape is now covered by the
   library's automated leak-check and content-smoke tests.
-- Production bundle is a single ~812 KB (219 KB gzipped) JS chunk — see the
-  root README's "Bundle size" note for why this is treated as expected, not a
-  regression to fix.
+- The homepage, editor and context snapshot each have a bundle budget. See
+  [Release checks](#release-checks) for the combined limit.

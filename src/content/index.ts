@@ -9,7 +9,7 @@ export { registerMaterials } from './materials.js';
 export { registerTextures } from './textures.js';
 export { registerEnvironments } from './environments.js';
 export { registerEffects } from './effects.js';
-export { builtInPresets } from './presets.js';
+export { builtInPresets, cinematicStudy } from './presets.js';
 export { composedScenes, LINEFIELD_PIECES } from './composedScenes.js';
 export type { ComposedScene, LinefieldPiece } from './composedScenes.js';
 export { surpriseMe, surpriseShot, isLegible } from './surpriseMe.js';

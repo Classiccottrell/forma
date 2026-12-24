@@ -8,17 +8,18 @@ Read this first. Update it whenever a phase merges or a blocker clears.
 | --- | --- | --- |
 | Step 0: pin cc-webgl, Solid to Gas without Liquid | On main | #57 |
 | C1 lens presets, C2 placement and guides, C4 camera moves, C3 preset shots | On main | #62 (#58 to #61 merged into each other's branches first) |
-| Surprise me rolls a camera shot (first part of phase 5) | Open draft into main | #63 |
+| Surprise me rolls a camera shot (first part of phase 5) | On main | #63 |
+| Cinematic shots for 34 shapes, including four Optics sculptures | In review | `feat/cinematic-studio` |
 | cc-webgl form weights (`uForm`) | Open | cc-webgl #8 |
 | F1 finish chain, L1 rig model, G1 gas light, D1 particle blur | Not started | Need WebGL |
 | Palettes (F2, L2) | Not started | Need Matt's pick of names and looks |
 
 - **Stacked pull requests:** one whose base is another branch merges into that branch, not main. Retarget it to main before merging.
 - **cc-webgl #8:** merge with a merge commit, not a squash, and keep branch `fix/matter-form-weights` until then. Forma's deploy builds the cc-webgl commit in `package.json` `ccWebgl.ref`, which lives only on that branch.
-- **Deploy is failing:** the GitHub Pages build stops at the preset capture check (`npm run presets:capture` in Chrome against main, then commit). The live site stays on the Dec 22 build until then. Every library change makes the captures stale again.
+- **Preset captures.** Stale captures blocked the Pages build on main. All 18 previews now pass `npm run presets:check` on `feat/cinematic-studio`. Refresh them after library changes using the [editor guide](../../app/README.md).
 - **Needs a Mac with Chrome:** preset captures, the visual review steps in `app/reviews/2026-12-2*`, and all shader, lighting, finish and Gas work. Cloud agents have no WebGL.
-- **Bundle budgets** (`app/scripts/check-bundle-size.mjs`): editor with context snapshot 270,000 gzip (raised Dec 22, about 2.7 KB left); the lazy editor chunk is at 216,988 of 217,000 gzip, so the next editor change needs that budget raised, with Matt's OK.
-- **Next step:** merge #63, refresh captures, then F1 finish chain and L1 rig model on a Mac. Palettes wait on Matt's names (see Open questions in roadmap.md).
+- **Bundle budgets.** The production build passes the existing limits. The lazy editor is 816,198 bytes (216,565 gzip), leaving 435 gzip bytes. The full route with context snapshot is 968,302 bytes (266,322 gzip).
+- **Next steps.** Review the Cinematic shots before starting the F1 finish chain and L1 rig model on a Mac. Palettes wait on Matt's names (see Open questions in roadmap.md).
 
 ## Files
 

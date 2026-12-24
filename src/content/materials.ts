@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { defineMaterial, materialRegistry } from '../registry/instances.js';
+import { optics } from './opticsMaterial.js';
 
 // Registry-native material definitions (blueprint §5.2). Every `update()` mutates the live
 // material in place (no disposeAll) — proves requirement 3's allocation-avoidance
@@ -602,6 +603,7 @@ export function registerMaterials(): void {
     holographic,
     rubber,
     pearl,
+    optics,
   ]) {
     if (!materialRegistry.get(def.id)) materialRegistry.register(def);
   }

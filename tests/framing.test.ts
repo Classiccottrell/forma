@@ -71,6 +71,8 @@ describe('exportPNG with framing', () => {
     const renderer = {
       domElement: { width: 1400, height: 900, toBlob: (cb: (b: Blob | null) => void) => cb(new Blob(['png'])) },
       getPixelRatio: () => pixelRatio,
+      getClearAlpha: () => 0,
+      setClearAlpha: () => undefined,
       getSize: (size: THREE.Vector2) => size.set(1400, 900),
       setPixelRatio: (v: number) => { pixelRatio = v; },
       setSize: (w: number, h: number) => { renderer.domElement.width = w; renderer.domElement.height = h; },

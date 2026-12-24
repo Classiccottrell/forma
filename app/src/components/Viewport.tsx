@@ -11,8 +11,9 @@ export interface ViewportProps {
   scheduler: FrameScheduler | null;
   contextLost: boolean;
   environmentId?: string;
-  presentation?: PresentationState;
-  onPresentationChange?: (patch: Partial<PresentationState>) => void;
+  presentation: PresentationState;
+  cameraRevision: number;
+  onResetCamera(): void;
   defaultAutoSpin?: boolean;
   /** Auto-spin as degrees per second around the object (0 while off), for exports. */
   onSpinChange?: (degreesPerSecond: number) => void;
@@ -46,51 +47,30 @@ export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, el
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
  * toggle state (roadmap §6). */
-export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, onPresentationChange, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
+export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, cameraRevision, onResetCamera, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
   const reducedMotion = useReducedMotion();
   const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
   const [spinSpeed, setSpinSpeed] = useState(2.2);
-  const [localPresentation, setLocalPresentation] = useState(DEFAULT_PRESENTATION);
   const [snapshotPending, setSnapshotPending] = useState(false);
   const [snapshotStatus, setSnapshotStatus] = useState('');
   const [guides, setGuides] = useState(false);
   const [guideInsets, setGuideInsets] = useState('0px');
-  const activePresentation = presentation ?? localPresentation;
-  const wasAutoSpinning = useRef(false);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const autoSpinRef = useRef(autoSpin);
-  const reducedMotionRef = useRef(reducedMotion);
   // The camera move's offset now applied, its clock, and whether a drag holds it.
   const moveRef = useRef({ t: 0, at: AT_REST, held: false });
-  autoSpinRef.current = autoSpin;
-  reducedMotionRef.current = reducedMotion;
-
   useEffect(() => {
     if (!scene) return;
     const controls = new OrbitControls(scene.camera, scene.renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controlsRef.current = controls;
-    const onStart = () => {
-      moveRef.current.held = true;
-      wasAutoSpinning.current = autoSpinRef.current && !reducedMotionRef.current;
-      controls.autoRotate = false;
-    };
-    const onEnd = () => {
-      moveRef.current.held = false;
-      controls.autoRotate = wasAutoSpinning.current && !reducedMotionRef.current;
-    };
-    controls.addEventListener('start', onStart);
-    controls.addEventListener('end', onEnd);
     return () => {
-      controls.removeEventListener('start', onStart);
-      controls.removeEventListener('end', onEnd);
       controls.dispose();
       controlsRef.current = null;
     };
   }, [scene]);
 
-  const { fov, zoom, azimuth, elevation } = activePresentation;
+  const { fov, zoom, azimuth, elevation } = presentation;
   useEffect(() => {
     if (!scene) return;
     const camera = scene.camera as THREE.PerspectiveCamera;
@@ -99,17 +79,17 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     camera.updateProjectionMatrix();
     // A new lens changes how far the camera must sit to keep the object framed.
     scene.reframe();
-  }, [scene, fov, zoom]);
+  }, [scene, fov, zoom, cameraRevision]);
 
-  const { fill, anchorX, anchorY } = activePresentation;
+  const { fill, anchorX, anchorY } = presentation;
   useEffect(() => {
     scene?.setFramingPlacement({ fill: fill * (1 + moveRef.current.at.push), anchor: { x: anchorX, y: anchorY } });
-  }, [scene, fill, anchorX, anchorY]);
+  }, [scene, fill, anchorX, anchorY, cameraRevision]);
 
   // The camera move: only the change since the last frame is applied, so the user's own
   // orbiting still works; a drag or Pause motion holds it, and it carries on from the new
   // pose. Exports go through formaAtRest, which takes the offset off while they render.
-  const { move } = activePresentation;
+  const { move } = presentation;
   const fillRef = useRef(fill);
   fillRef.current = fill;
   const motionPausedRef = useRef(motionPaused);
@@ -150,7 +130,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       apply(AT_REST);
       userData.formaAtRest = previous;
     };
-  }, [scene, scheduler, move, reducedMotion]);
+  }, [scene, scheduler, move, reducedMotion, cameraRevision]);
 
   // Guides cover the visible area, so they follow the panel as it opens and closes.
   useEffect(() => {
@@ -165,28 +145,35 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     return () => cancelAnimationFrame(frame);
   }, [scene, guides]);
 
-  // Keyed on turn/tilt alone: re-running on lens, zoom, backdrop or shadow
+  // Keyed on turn/tilt and explicit resets: re-running on lens, zoom, backdrop or shadow
   // changes would snap a manually orbited camera back to the stored angles.
   useEffect(() => {
     const controls = controlsRef.current;
     if (!scene || !controls) return;
     const camera = scene.camera as THREE.PerspectiveCamera;
     const radius = Math.max(camera.position.length(), 0.1);
-    const phi = THREE.MathUtils.degToRad(90 - Math.max(-80, Math.min(80, elevation)));
-    const theta = THREE.MathUtils.degToRad(azimuth);
-    camera.position.set(radius * Math.sin(phi) * Math.sin(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.cos(theta));
+    // Drain any damped pan and rotation before applying a precise shot.
+    const { enableDamping, autoRotate } = controls;
+    controls.enableDamping = controls.autoRotate = false;
+    controls.update();
+    const { at } = moveRef.current;
+    const phi = THREE.MathUtils.degToRad(90 - Math.max(-80, Math.min(80, elevation + at.elevation)));
+    const theta = THREE.MathUtils.degToRad(azimuth + at.azimuth);
+    camera.position.setFromSphericalCoords(radius, phi, theta);
     controls.target.set(0, 0, 0);
     controls.update();
-  }, [scene, azimuth, elevation]);
+    controls.enableDamping = enableDamping;
+    controls.autoRotate = autoRotate;
+  }, [scene, azimuth, elevation, cameraRevision]);
 
   useEffect(() => {
-    if (!scene || activePresentation.backdrop === 'environment') return;
+    if (!scene || presentation.backdrop === 'environment') return;
     const environmentBackground = scene.scene.background;
     scene.scene.background = null;
     return () => {
       if (scene.scene.background === null) scene.scene.background = environmentBackground;
     };
-  }, [scene, environmentId, activePresentation.backdrop]);
+  }, [scene, environmentId, presentation.backdrop]);
 
   // OrbitControls turns 2π/60 rad per second per unit of speed, decreasing the camera's
   // azimuth: 6° per second per unit, negative.
@@ -196,21 +183,40 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
 
   useEffect(() => {
     const controls = controlsRef.current;
-    if (!controls) return;
-    controls.autoRotate = autoSpin && !reducedMotion;
+    if (!controls || !scene) return;
+    const still = motionPaused || reducedMotion;
+    const rotate = autoSpin && !still;
+    controls.enableDamping = !still;
+    controls.autoRotate = rotate && !moveRef.current.held;
     controls.autoRotateSpeed = spinSpeed;
-  }, [autoSpin, reducedMotion, spinSpeed, scene]);
+    const onStart = () => {
+      moveRef.current.held = true;
+      controls.autoRotate = false;
+    };
+    const onEnd = () => {
+      moveRef.current.held = false;
+      controls.autoRotate = rotate;
+    };
+    const redraw = () => scene.render();
+    controls.addEventListener('start', onStart);
+    controls.addEventListener('end', onEnd);
+    if (still) controls.addEventListener('change', redraw);
+    return () => {
+      controls.removeEventListener('start', onStart);
+      controls.removeEventListener('end', onEnd);
+      controls.removeEventListener('change', redraw);
+    };
+  }, [autoSpin, motionPaused, reducedMotion, spinSpeed, scene]);
+
+  useEffect(() => {
+    if (motionPaused || reducedMotion) scene?.render();
+  }, [scene, presentation, cameraRevision, motionPaused, reducedMotion]);
 
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls || !scheduler) return;
     return scheduler.addTask(() => controls.update());
   }, [scene, scheduler]);
-
-  function changePresentation(patch: Partial<PresentationState>): void {
-    if (onPresentationChange) onPresentationChange(patch);
-    else setLocalPresentation((current) => ({ ...current, ...patch }));
-  }
 
   async function savePreview(): Promise<void> {
     const host = hostRef.current;
@@ -219,7 +225,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     setSnapshotStatus('');
     try {
       const { contextSnapshot } = await import('../contextSnapshot');
-      const blob = await contextSnapshot(scene, host, activePresentation.backdrop);
+      const blob = await contextSnapshot(scene, host, presentation.backdrop);
       download(blob, `forma-${previewMode}-preview.png`);
       setSnapshotStatus('Preview PNG saved.');
     } catch (error) {
@@ -280,25 +286,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
         <button
           type="button"
           className="btn"
-          onClick={() => {
-            const controls = controlsRef.current;
-            if (!controls) return;
-            // OrbitControls.reset() snaps the camera position/target back, but does
-            // NOT clear residual rotation momentum accumulated from damping
-            // (`_sphericalDelta`/`_panOffset`) — that momentum still fully applies
-            // over the following frames regardless of damping factor, dragging the
-            // camera away from the reset position again. These fields are
-            // intentionally private (no public API for this) — zeroing them directly
-            // is the documented workaround for this known OrbitControls behavior.
-            const internals = controls as unknown as { _sphericalDelta?: { set(t: number, p: number, r: number): void }; _panOffset?: { set(x: number, y: number, z: number): void } };
-            internals._sphericalDelta?.set(0, 0, 0);
-            internals._panOffset?.set(0, 0, 0);
-            controls.reset();
-            // reset() restores the distance saved at mount; framing owns distance.
-            scene?.reframe();
-            controls.update();
-            changePresentation({ fov: DEFAULT_PRESENTATION.fov, azimuth: DEFAULT_PRESENTATION.azimuth, elevation: DEFAULT_PRESENTATION.elevation, zoom: DEFAULT_PRESENTATION.zoom });
-          }}
+          onClick={onResetCamera}
           title="Reset camera to default orbit"
           data-testid="reset-camera"
         >

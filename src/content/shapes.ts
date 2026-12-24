@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { defineShape, shapeRegistry } from '../registry/instances.js';
+import type { NumberParamSchema } from '../types.js';
+import { opticsShapes } from './opticsShapes.js';
 
 // Four shape definitions (blueprint §5.1). All params are rebuild:true — geometry
 // regeneration is inherently a buffer swap; no `update` is provided on any of these
@@ -44,6 +46,14 @@ const box = defineShape({
   },
 });
 
+// ExtrudeGeometry emits caps first. Keep them flat while blending only the curved walls.
+function smoothRim(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const caps = geometry.attributes.normal.array.subarray(0, geometry.groups[0].count * 3);
+  toCreasedNormals(geometry, 0.68);
+  geometry.attributes.normal.array.set(caps);
+  return geometry;
+}
+
 const pill = defineShape({
   id: 'pill',
   label: 'Pill',
@@ -69,7 +79,7 @@ const pill = defineShape({
     });
     geometry.center();
     ctx.registry.track(geometry);
-    return geometry;
+    return smoothRim(geometry);
   },
 });
 
@@ -123,9 +133,8 @@ const badge = defineShape({
     if (rim > 0) pts.push(new THREE.Vector2(r - rim * 0.8, t), new THREE.Vector2(r - rim, t - inset));
     else pts.push(new THREE.Vector2(r - e, t));
     pts.push(new THREE.Vector2(0, t - inset));
-    const geometry = new THREE.LatheGeometry(pts, 64);
+    const geometry = new THREE.LatheGeometry(pts, 128);
     geometry.rotateX(Math.PI / 2); // face the camera, like the other flat shapes
-    geometry.computeVertexNormals();
     ctx.registry.track(geometry);
     return geometry;
   },
@@ -220,6 +229,11 @@ const notchedCard = defineShape({
   },
 });
 
+// Imported values can bypass the sliders. Bound counts before allocating tube buffers.
+function boundedCount(value: number, schema: NumberParamSchema): number {
+  return Number.isFinite(value) ? THREE.MathUtils.clamp(value, schema.min, schema.max) : schema.default;
+}
+
 const torus = defineShape({
   id: 'torus',
   label: 'Torus',
@@ -231,7 +245,8 @@ const torus = defineShape({
   },
   defaultParameters: { radius: 0.8, tube: 0.3, radialSegments: 16 },
   create(params, ctx) {
-    const geometry = new THREE.TorusGeometry(params.radius, params.tube, params.radialSegments, 32);
+    const radial = boundedCount(params.radialSegments, this.parameterSchema.radialSegments);
+    const geometry = new THREE.TorusGeometry(params.radius, params.tube, radial, 80);
     ctx.registry.track(geometry);
     return geometry;
   },
@@ -383,7 +398,7 @@ const knot = defineShape({
   },
   defaultParameters: { radius: 0.7, tube: 0.2, p: 2, q: 3 },
   create(params, ctx) {
-    const geometry = new THREE.TorusKnotGeometry(params.radius, params.tube, 128, 16, params.p, params.q);
+    const geometry = new THREE.TorusKnotGeometry(params.radius, params.tube, 256, 32, params.p, params.q);
     ctx.registry.track(geometry);
     return geometry;
   },
@@ -416,8 +431,9 @@ const spiral = defineShape({
   create(params, ctx) {
     // Tapers from the full radius at the base to a fifth of it at the top: a cone
     // spiral, distinct from Spring's even coil.
-    const curve = new HelixCurve(params.turns, params.radius, params.height, 0.2);
-    const geometry = new THREE.TubeGeometry(curve, Math.max(32, Math.round(params.turns * 32)), params.tube, 8, false);
+    const turns = boundedCount(params.turns, this.parameterSchema.turns);
+    const curve = new HelixCurve(turns, params.radius, params.height, 0.2);
+    const geometry = new THREE.TubeGeometry(curve, Math.round(turns * 48), params.tube, 24, false);
     ctx.registry.track(geometry);
     return geometry;
   },
@@ -577,7 +593,7 @@ const plus = defineShape({
   defaultParameters: { width: 1.4, height: 1.4, depth: 0.2, roundness: 0.16, bevelEnabled: true },
   // Soft and pillowy (a deep, many-segment bevel on rounded arms), so it reads apart from
   // Cross's crisp edges.
-  create(params, ctx) { return extrudedSymbol(makeRoundedCrossShape(0.5, 1.6, 0.18), params, ctx, 8); },
+  create(params, ctx) { return smoothRim(extrudedSymbol(makeRoundedCrossShape(0.5, 1.6, 0.18), params, ctx, 8)); },
 });
 
 const arrow = defineShape({
@@ -710,7 +726,7 @@ const ring = defineShape({
     });
     geometry.center();
     ctx.registry.track(geometry);
-    return geometry;
+    return smoothRim(geometry);
   },
 });
 
@@ -992,8 +1008,9 @@ const spring = defineShape({
   },
   defaultParameters: { turns: 6, radius: 0.55, height: 1.8, tube: 0.08 },
   create(params, ctx) {
-    const curve = new HelixCurve(params.turns, params.radius, params.height);
-    const geometry = new THREE.TubeGeometry(curve, Math.max(48, Math.round(params.turns * 24)), params.tube, 8, false);
+    const turns = boundedCount(params.turns, this.parameterSchema.turns);
+    const curve = new HelixCurve(turns, params.radius, params.height);
+    const geometry = new THREE.TubeGeometry(curve, Math.round(turns * 48), params.tube, 24, false);
     ctx.registry.track(geometry);
     return geometry;
   },
@@ -1152,6 +1169,7 @@ export function registerShapes(): void {
     diamond,
     spring,
     vase,
+    ...opticsShapes,
   ]) {
     if (!shapeRegistry.get(def.id)) shapeRegistry.register(def);
   }

@@ -119,7 +119,7 @@ export default function HomePage() {
         <section className="hp-section" aria-labelledby="hp-forms-title">
           <div className="hp-section-head">
             <h2 id="hp-forms-title">One shape, three states</h2>
-            <p>Any of the thirty shapes can turn into matter. A slider takes it apart. So can a loop, the pointer, or the page's scroll.</p>
+            <p>Any shape can turn into matter. A slider takes it apart. So can a loop, the pointer, or the page's scroll.</p>
           </div>
           <ul className="hp-forms">
             {FORMS.map((form) => (

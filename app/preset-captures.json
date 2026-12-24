@@ -1,15 +1,31 @@
 {
   "version": 1,
-  "sourceHash": "fc335d9e116acc17330500fdea354c7c31316b54fa032073d9f25b802d3da09f",
-  "bundleHash": "a0377f004cff81972d9750f9dd48ea305b3117decc280caa73df4bbf7ff7e070",
+  "sourceHash": "3a016a5b327642c26b211218bb30837043e4baa811ff223f7c22ef79bc3f00bb",
+  "bundleHash": "af89ef1f00e7e934dbcf1472b0b4af0eda38b60cf9b9b024a5d45c69b369f1f1",
   "captures": [
     {
+      "id": "optics-knot",
+      "sha256": "a5d4dc8f9adc49e5dba3718ff7b94e3f36ce9f8ebbc0252ae77eb49b7f54d9fc"
+    },
+    {
+      "id": "optics-wave",
+      "sha256": "2c6d8620f98b34e51d17e0a32e13787f320eb5becb5e8bfb44b4b5fd2c3388bf"
+    },
+    {
+      "id": "optics-iris",
+      "sha256": "d234ddcd4f618ab4f40c1a46807417b0ff7b8f7a68e5891bd30fef87ff9ee518"
+    },
+    {
+      "id": "optics-orbit",
+      "sha256": "5334431d7d99ef61a8dbb947d265211d5261d5146a7fa69c673dffdd3d7589a1"
+    },
+    {
       "id": "optical-glass",
-      "sha256": "5985879a53f41e196c4f0ea508dbfc1225189cd4d26d5eb407314054dd248ed9"
+      "sha256": "0e412f791ac258f4932c3cda56a548860367365afa5fd9f170aecd63cd80f15b"
     },
     {
       "id": "silver-knot",
-      "sha256": "4eab986f17e7006026ec13dcc9f58609920b9fcf289ddee071d3d3299869dbec"
+      "sha256": "fc48667471b6c58541406bc9e1c7cde16a58c480bf25ba3f3e1e13f55e36cc50"
     },
     {
       "id": "water-study",
@@ -25,11 +41,11 @@
     },
     {
       "id": "liquid-copper-softbox",
-      "sha256": "ea83378e7f4fc7a3b72b5a858752a2475ab9c54441216f12669a0266a0e80ce4"
+      "sha256": "0e8152b6376412d60afce87bc4b516ebaed8a8b30e74f8aa112e3a1076de3f78"
     },
     {
       "id": "clay-pill-softbox",
-      "sha256": "26227ebcf00fc84a4cc84ebe7633d9577cba1e3bb711ef2a38738b6afedee23c"
+      "sha256": "a210042a3d079cbbd3560173a22c05a0bb5f74d269df19342deec9d4f6d5df79"
     },
     {
       "id": "ceramic-card-studio",
@@ -37,7 +53,7 @@
     },
     {
       "id": "chrome-badge-studio",
-      "sha256": "2afcea441def1d4105025c4f45813199cceb957c8924dd37869563caf0781555"
+      "sha256": "c3bf697f3057a01a98a7e2c77e2db5f16b9e1da8e5e49e33fec8651eeeebe65c"
     },
     {
       "id": "frosted-notched-card-softbox",
@@ -57,7 +73,7 @@
     },
     {
       "id": "gold-torus-softbox",
-      "sha256": "9caf43e88be797feb4074a99b7c08d980918d8049b63937d2f8745be35f7efca"
+      "sha256": "6a0cf6cdc242334cf17ab0e904ee92af614e70beba2ed53b5ee2f4fec59fe587"
     }
   ]
 }
