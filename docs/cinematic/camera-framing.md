@@ -6,7 +6,7 @@ Forma’s lens is much wider than it looks. The default 50° is a vertical field
 
 ## Where it stands
 
-- **Lens:** `PresentationState.fov` defaults to 50° vertical, slider 25 to 80° (`Viewport.tsx`, `ControlPanel.tsx`). Embeds default to 50 too (`embedPlayer.ts`). Camera near and far planes are 0.1 and 100 (`createFormaScene.ts`).
+- **Lens:** `PresentationState.fov` defaults to 50° vertical, slider 25 to 80° (`Viewport.tsx`, `ControlPanel.tsx`). Embeds default to 50 too (`embedPlayer.ts`). Camera near and far planes are 0.1 and 100 (`createFormaScene.ts`; far is 1000 since Dec 23).
 - **Framing:** `framing.ts` sets the camera distance so the object fills half the visible area and centres it. It already supports an anchor point, but only the composed linefield scenes use it.
 - **Angle:** azimuth 0, elevation 14°, so every scene is a slightly raised front view.
 - **Motion:** OrbitControls with damping and auto-spin, plus Presence (#47) in the editor only: an intro ease and a hover tilt.
@@ -24,13 +24,13 @@ Vertical field of view = 2 × atan(12 ÷ focal length), for a 36 × 24 mm frame.
 | 85 mm | 16.1° | Flattering, gentle compression | The default hero object |
 | 135 mm | 10.2° | Flat and graphic, background pulled close | Silhouettes, rim-lit Ink shots |
 
-Framing already moves the camera back as the lens gets longer, so the object stays the same size and only the perspective changes. At 135 mm the camera sits about five times further away than at today’s default, still well inside the far plane, but haze and dust need checking at that distance.
+Framing already moves the camera back as the lens gets longer, so the object stays the same size and only the perspective changes. At 135 mm the camera sits about five times further away than at today’s default. Checked in Chrome on Dec 23: haze holds up, dust thinned out, and Wide fill on a phone put the object past the far plane of 100. The dust field now stretches with the lens and the far plane is 1000.
 
 ## Composition
 
 - **Anchors:** centre, left third, right third, lower third, and the two golden points (0.382 and 0.618 across). Leave the open side of the frame where the object faces or drifts, and where page copy goes in the context preview.
 - **Fill:** close (0.65 of the visible area), medium (0.45) and wide (0.25). Wide is what Gas and atmosphere need to read as space.
-- **Angle presets:** eye level (2°), low hero (minus 6°, looking slightly up) and high (30°). A low angle shows the contact shadow almost edge-on, so check it.
+- **Angle presets:** eye level (2°), low hero (minus 6°, looking slightly up) and high (30°). A low angle shows the contact shadow almost edge-on. On longer lenses it also puts the camera under the floor, so the shadow draws from both sides. It fades out further down, where it would cover more of the object.
 - **Guides:** a toggle in the editor for a thirds grid, golden lines and a safe area at 90%. Guides never appear in PNGs, embeds or captures.
 
 ## Camera moves

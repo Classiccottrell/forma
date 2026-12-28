@@ -143,6 +143,12 @@ describe('surpriseMe', () => {
     for (let i = 0; i < 400; i++) expect(isLegible(surpriseMe())).toBe(true);
   });
 
+  it('puts clear materials only on backdrops that show them', () => {
+    const clear = Array.from({ length: 400 }, surpriseMe).filter((c) => ['glass', 'frosted-glass', 'ice'].includes(c.materialId));
+    expect(new Set(clear.map((c) => c.materialId)).size).toBe(3);
+    for (const c of clear) expect(['studio', 'aurora-atmosphere', 'courtyard']).toContain(c.environmentId);
+  });
+
   it('produces variation across repeated calls', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 20; i++) {

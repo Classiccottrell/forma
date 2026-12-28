@@ -38,6 +38,10 @@ export const fovForLens = (mm: number): number => (360 / Math.PI) * Math.atan(12
 export const lensForFov = (fovDeg: number): number => 12 / Math.tan((fovDeg * Math.PI) / 360);
 export const DEFAULT_FRAMING_FILL = 0.5;
 
+/** How far the camera draws. Framing backs it off as the lens gets longer: 200 mm with Wide
+ * fill on a phone stands about 170 out, with the dust field behind that. */
+export const CAMERA_FAR = 1000;
+
 /** An inset that would leave less than this share of the canvas is ignored, so a
  * full-width phone panel doesn't squeeze the object into nothing behind it. */
 const MIN_VISIBLE_SHARE = 0.4;

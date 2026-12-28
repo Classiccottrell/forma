@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { moveOffset, AT_REST, type CameraMove, type FormaScene, type FrameScheduler, type MoveOffset } from 'forma';
+import { moveOffset, swapOffset, AT_REST, type CameraMove, type FormaScene, type FrameScheduler, type MoveOffset } from 'forma';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { download } from '../download';
 
@@ -13,6 +13,8 @@ export interface ViewportProps {
   environmentId?: string;
   presentation: PresentationState;
   cameraRevision: number;
+  /** Goes up each time turn or tilt is set, even to the value already stored. */
+  poseRevision: number;
   onResetCamera(): void;
   defaultAutoSpin?: boolean;
   /** Auto-spin as degrees per second around the object (0 while off), for exports. */
@@ -47,7 +49,7 @@ export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, el
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
  * toggle state (roadmap §6). */
-export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, cameraRevision, onResetCamera, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
+export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, cameraRevision, poseRevision, onResetCamera, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
   const reducedMotion = useReducedMotion();
   const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
   const [spinSpeed, setSpinSpeed] = useState(2.2);
@@ -98,32 +100,40 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     if (!scene || !scheduler || move === 'none' || reducedMotion) return;
     const m = moveRef.current;
     const camera = scene.camera;
-    const sphere = new THREE.Spherical();
-    const apply = (to: MoveOffset) => {
-      sphere.setFromVector3(camera.position);
-      sphere.theta += THREE.MathUtils.degToRad(to.azimuth - m.at.azimuth);
-      sphere.phi = THREE.MathUtils.clamp(sphere.phi - THREE.MathUtils.degToRad(to.elevation - m.at.elevation), 0.17, Math.PI - 0.17);
-      camera.position.setFromSpherical(sphere);
-      camera.lookAt(0, 0, 0);
-      if (to.push !== m.at.push) scene.setFramingPlacement({ fill: fillRef.current * (1 + to.push) });
-      m.at = to;
+    const apply = (to: MoveOffset, step?: number) => {
+      const was = m.at;
+      m.at = swapOffset(camera, was, to, step);
+      if (to.push === was.push) return;
+      // Framing keeps up with the push for a resize or a new lens, but it also resets the
+      // distance: put that back, or the user's scroll zoom is lost.
+      const distance = camera.position.length();
+      scene.setFramingPlacement({ fill: fillRef.current * (1 + to.push) });
+      camera.position.setLength(distance);
     };
     m.t = 0;
     const userData = scene.scene.userData;
     const previous = userData.formaAtRest as (<T>(fn: () => T) => T) | undefined;
     userData.formaAtRest = <T,>(fn: () => T): T => {
       const was = m.at;
+      const position = camera.position.clone();
+      const quaternion = camera.quaternion.clone();
       apply(AT_REST);
       try {
         return previous ? previous(fn) : fn();
       } finally {
+        // Exactly as it was: worked out again, a view easing down to the limit would jump there.
         apply(was);
+        camera.position.copy(position);
+        camera.quaternion.copy(quaternion);
+        m.at = was;
       }
     };
     const remove = scheduler.addTask(({ dt }) => {
       if (m.held || motionPausedRef.current) return;
       m.t += dt;
-      apply(moveOffset(move, m.t));
+      // A Rise never tilts faster than 2.1° a second, so this only eases in what didn't fit near
+      // a pole and now does, as when the view is dragged away from it.
+      apply(moveOffset(move, m.t), 15 * dt);
     });
     return () => {
       remove();
@@ -145,7 +155,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     return () => cancelAnimationFrame(frame);
   }, [scene, guides]);
 
-  // Keyed on turn/tilt and explicit resets: re-running on lens, zoom, backdrop or shadow
+  // Keyed on setting turn/tilt and explicit resets: re-running on lens, zoom, backdrop or shadow
   // changes would snap a manually orbited camera back to the stored angles.
   useEffect(() => {
     const controls = controlsRef.current;
@@ -156,15 +166,16 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
     const { enableDamping, autoRotate } = controls;
     controls.enableDamping = controls.autoRotate = false;
     controls.update();
-    const { at } = moveRef.current;
-    const phi = THREE.MathUtils.degToRad(90 - Math.max(-80, Math.min(80, elevation + at.elevation)));
-    const theta = THREE.MathUtils.degToRad(azimuth + at.azimuth);
-    camera.position.setFromSphericalCoords(radius, phi, theta);
+    const phi = THREE.MathUtils.degToRad(90 - Math.max(-80, Math.min(80, elevation)));
+    camera.position.setFromSphericalCoords(radius, phi, THREE.MathUtils.degToRad(azimuth));
+    // Put the move's turn and tilt back on. Its push is already in the distance.
+    const m = moveRef.current;
+    m.at = swapOffset(camera, { ...AT_REST, push: m.at.push }, m.at);
     controls.target.set(0, 0, 0);
     controls.update();
     controls.enableDamping = enableDamping;
     controls.autoRotate = autoRotate;
-  }, [scene, azimuth, elevation, cameraRevision]);
+  }, [scene, azimuth, elevation, cameraRevision, poseRevision]);
 
   useEffect(() => {
     if (!scene || presentation.backdrop === 'environment') return;
@@ -194,7 +205,11 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       controls.autoRotate = false;
     };
     const onEnd = () => {
-      moveRef.current.held = false;
+      const m = moveRef.current;
+      m.held = false;
+      // The resting pose stops at straight down: dragged near it, only this much of a Rise is left on.
+      const room = THREE.MathUtils.radToDeg(scene.camera.position.angleTo(new THREE.Vector3(0, -1, 0)));
+      m.at = { ...m.at, elevation: Math.min(m.at.elevation, room) };
       controls.autoRotate = rotate;
     };
     const redraw = () => scene.render();
@@ -215,7 +230,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls || !scheduler) return;
-    return scheduler.addTask(() => controls.update());
+    return scheduler.addTask(({ dt }) => controls.update(dt));
   }, [scene, scheduler]);
 
   async function savePreview(): Promise<void> {

@@ -68,7 +68,8 @@ export function sanitizeView(value: unknown): EmbedView {
 }
 
 /** The view as it is on screen now: the live camera angle (including any orbiting by
- * hand), lens, zoom, backdrop, shadow and auto-spin. */
+ * hand, as far as the ±80° the controls, links and embeds go), lens, zoom, backdrop,
+ * shadow and auto-spin. */
 export function currentView(scene: FormaScene | null, presentation: PresentationState, spin: number): EmbedView {
   const view: EmbedView = {
     fov: presentation.fov,
@@ -86,7 +87,7 @@ export function currentView(scene: FormaScene | null, presentation: Presentation
     const p = (atRest ? atRest(() => scene.camera.position.clone()) : scene.camera.position);
     const r = Math.max(p.length(), 1e-6);
     view.azimuth = round(THREE.MathUtils.radToDeg(Math.atan2(p.x, p.z)));
-    view.elevation = round(THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, p.y / r)))));
+    view.elevation = round(THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, p.y / r)))), -80, 80));
   } else {
     view.azimuth = presentation.azimuth;
     view.elevation = presentation.elevation;

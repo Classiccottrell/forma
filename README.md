@@ -101,11 +101,11 @@ when its environment is chosen; the homepage and the default editor never reques
 
 - **Search** (`ControlPanel`'s search box) filters shape/material/texture/environment/effect picker grids live; a section with a match auto-expands while searching, without disturbing the user's manual collapse/expand state.
 - **Keyboard shortcut**: `H` toggles the control panel. Inert while a text input/textarea/select/contenteditable has focus (for example the search box) and requires no modifier keys (so it never collides with a browser/OS shortcut).
-- **Reset composition** restores Chrome Soft Blob on Gradient Sky. **Reset view** restores the starting camera for the active shot and clears orbit momentum.
+- **Reset composition** restores Chrome Soft Blob on Gradient Sky. **Reset view** restores the opening camera, placement and fill with no camera move, or the shape's own shot in Cinematic and close Optics views. It also clears orbit momentum.
 - **Mobile** opens with the panel collapsed at widths up to 640px. The panel toggle stays visible while the other actions scroll sideways. Drag to orbit and pinch to zoom.
 - **`prefers-reduced-motion`**: auto-spin toggle is disabled outright when the OS preference is set (`app/src/hooks/useReducedMotion.ts`).
 - **Onboarding** shows a dismissible hint on roomy desktop screens outside close shots. The browser remembers dismissal in `localStorage`.
-- Verification: `app/e2e/verify-m3.mjs` is a real headless-Playwright script (not a checked-in test framework — no e2e harness existed before this pass) covering all six items above. Run `npm run dev -- --port 5183 --strictPort` in `app/`, then `node e2e/verify-m3.mjs` in a second shell.
+- Verification: `app/e2e/verify-m3.mjs` is a real headless-Playwright script (not a checked-in test framework — no e2e harness existed before this pass) covering all six items above and the camera controls. Run `npm run dev -- --port 5183 --strictPort` in `app/`, then `node e2e/verify-m3.mjs` in a second shell.
 
 ## Deployment
 

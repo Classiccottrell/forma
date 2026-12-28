@@ -13,12 +13,17 @@ import { shapeRegistry, materialRegistry, environmentRegistry, effectRegistry } 
 // Shapes too visually sparse for a wireframe material to read as anything but noise.
 const SPARSE_SHAPES = new Set(['soft-blob', 'spiral', 'ring', 'cross']);
 
-// Materials whose look depends on strong directional/reflective lighting — biased
-// toward the two lighting-style environments rather than flat backdrop environments.
-const REFLECTIVE_MATERIALS = new Set(['chrome', 'gold', 'copper', 'metal', 'obsidian', 'pearl']);
-
-// Materials that read best against a moody/dark backdrop.
-const COOL_MATERIALS = new Set(['glass', 'frosted-glass', 'ice', 'obsidian', 'wireframe', 'rubber']);
+// Where each family of materials reads best. Anything not listed takes any legible backdrop.
+const BACKDROPS: [materials: string[], environments: string[]][] = [
+  // Strong directional light for reflections.
+  [['chrome', 'gold', 'copper', 'metal', 'obsidian', 'pearl'], ['studio', 'softbox']],
+  // Clear materials show by what they bend or reflect, and vanish where there is little of either.
+  [['glass', 'frosted-glass', 'ice'], ['studio', 'aurora-atmosphere', 'courtyard']],
+  // Moody and dark.
+  [['wireframe', 'rubber'], ['midnight', 'deep-space', 'gradient-sky']],
+  // Saturated and stylized.
+  [['toon', 'neon-plastic', 'velvet'], ['neon-room', 'sunset']],
+];
 
 // Legibility (R1 P2). Near-black materials vanish into a near-black backdrop, and bloom
 // on an already-bright backdrop blows the whole frame out to white. Environments not
@@ -36,9 +41,6 @@ export function isLegible(c: Pick<Composition, 'materialId' | 'environmentId' | 
   return true;
 }
 
-// Materials that pair well with a saturated/stylized backdrop.
-const STYLIZED_MATERIALS = new Set(['toon', 'neon-plastic', 'velvet']);
-
 function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -47,16 +49,10 @@ function pick<T>(arr: readonly T[]): T {
  * uniform pick across all registered environments if none of the bias rules match
  * (keeps this forward-compatible with new environments added later). */
 function pickEnvironmentFor(materialId: string): string {
-  const allIds = environmentRegistry.list().map((e) => e.id)
+  const legible = environmentRegistry.list().map((e) => e.id)
     .filter((id) => isLegible({ materialId, environmentId: id, effectIds: [] }));
-  const has = (id: string) => allIds.includes(id);
-
-  let preferred: string[] = [];
-  if (REFLECTIVE_MATERIALS.has(materialId)) preferred = ['studio', 'softbox'].filter(has);
-  else if (COOL_MATERIALS.has(materialId)) preferred = ['midnight', 'deep-space', 'gradient-sky'].filter(has);
-  else if (STYLIZED_MATERIALS.has(materialId)) preferred = ['neon-room', 'sunset'].filter(has);
-
-  return preferred.length > 0 ? pick(preferred) : pick(allIds);
+  const best = BACKDROPS.find(([materials]) => materials.includes(materialId))?.[1].filter((id) => legible.includes(id));
+  return pick(best?.length ? best : legible);
 }
 
 /** Generates a valid, registry-resolvable `Composition` biased toward pairings that

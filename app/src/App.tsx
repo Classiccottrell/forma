@@ -74,6 +74,7 @@ export default function App() {
   const [presentation, setPresentation] = useState(() => shared ? presentationFromView(shared.view, DEFAULT_PRESENTATION) : linked?.view ?? DEFAULT_PRESENTATION);
   const closeShot = current.materialId === 'optics' && presentation.fill > 0.65;
   const [cameraRevision, resetOrbit] = useReducer((n: number) => n + 1, 0);
+  const [poseRevision, poseCamera] = useReducer((n: number) => n + 1, 0);
   const [previewMode, setPreviewMode] = useState<'object' | 'landing' | 'card' | 'mobile'>('object');
   const [previewCopy, setPreviewCopy] = useState({ eyebrow: 'A DIFFERENT PERSPECTIVE', headline: 'Shape the feeling of a page.', body: 'An object with room for your story.', tone: 'light' as 'light' | 'dark' });
   const reducedMotion = useReducedMotion();
@@ -253,8 +254,8 @@ export default function App() {
 
   function resetCamera() {
     const shot = (cinematic || (closeShot && shapeRegistry.require(current.shapeId).category === 'optics')) && cinematicStudy(current.shapeId)?.shot;
-    const { fov, azimuth, elevation, zoom } = DEFAULT_PRESENTATION;
-    restoreView(shot ? shotView(shot, { ...presentation, zoom }) : { ...presentation, fov, azimuth, elevation, zoom });
+    const { fov, azimuth, elevation, zoom, fill, anchorX, anchorY, move } = DEFAULT_PRESENTATION;
+    restoreView(shot ? shotView(shot, { ...presentation, zoom }) : { ...presentation, fov, azimuth, elevation, zoom, fill, anchorX, anchorY, move });
   }
 
   function step(from: HistoryEntry[], to: HistoryEntry[]) {
@@ -410,7 +411,7 @@ export default function App() {
           </details>}
         </div>
         <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation}
-          cameraRevision={cameraRevision} onResetCamera={resetCamera}
+          cameraRevision={cameraRevision} poseRevision={poseRevision} onResetCamera={resetCamera}
           onSpinChange={setSpin} previewMode={previewMode} previewCopy={previewCopy} motionPaused={motionPaused} onMotionPauseChange={setMotionPaused} onReplayMotion={replayMotion} />
         {rendererUnavailable && (
           <div className="viewport-fallback">
@@ -443,6 +444,13 @@ export default function App() {
             past.push(snapshot(true));
             future.length = 0;
             setCinematic(false);
+          }
+          if ('azimuth' in patch || 'elevation' in patch) {
+            // The stored angles don't follow a drag, so start from the live ones: setting one
+            // keeps the other where the user left it.
+            const { azimuth, elevation } = currentView(scene, presentation, spin);
+            patch = { azimuth, elevation, ...patch };
+            poseCamera();
           }
           setPresentation((current) => ({ ...current, ...patch }));
         }}

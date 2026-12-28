@@ -32,6 +32,7 @@ export async function contextSnapshot(
     scene.render();
     ctx.drawImage(source, 0, 0, frame.width, frame.height);
   });
+  scene.render(); // the live pose again, before the browser can show the resting one
   await drawBackdrop(ctx, host, backdrop, frame.width, frame.height);
 
   return new Promise((resolve, reject) => {

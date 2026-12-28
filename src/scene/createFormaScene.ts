@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { applyFraming, computeFraming, type Framing, type FramingInsets } from './framing.js';
+import { applyFraming, CAMERA_FAR, computeFraming, type Framing, type FramingInsets } from './framing.js';
 
 /** The tone mapping every Forma scene is rendered with. */
 export const TONE_MAPPING = THREE.NeutralToneMapping;
@@ -83,7 +83,7 @@ export function createFormaScene(opts: CreateFormaSceneOptions): FormaScene {
   const orbitTarget = new THREE.Vector3();
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(50, Math.max(el.clientWidth, 1) / Math.max(el.clientHeight, 1), 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(50, Math.max(el.clientWidth, 1) / Math.max(el.clientHeight, 1), 0.1, CAMERA_FAR);
   camera.position.set(0, 0, cameraZ);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
