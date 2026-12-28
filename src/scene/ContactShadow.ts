@@ -57,13 +57,20 @@ export class ContactShadow {
     this.blurTarget = new THREE.WebGLRenderTarget(resolution, resolution);
     this.blurTarget.texture.generateMipmaps = false;
 
-    this.planeMaterial = new THREE.MeshBasicMaterial({ map: this.target.texture, transparent: true, depthWrite: false, toneMapped: false });
+    // Only one side can face the camera, so one pass will do: by default three draws each in turn.
+    this.planeMaterial = new THREE.MeshBasicMaterial({ map: this.target.texture, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
     this.plane = new THREE.Mesh(new THREE.PlaneGeometry(this.size, this.size), this.planeMaterial);
     this.plane.rotation.x = -Math.PI / 2;
     this.plane.renderOrder = -1;
     this.plane.visible = false; // until the first render (embeds without a frame loop never show it)
     // The shadow image is rendered looking up, so flip it to read right side up from above.
     this.plane.scale.y = -1;
+    // A low angle on a long lens puts the camera under the floor. Keep the shadow while it is
+    // nearly edge-on, and fade it out further below, where it would cover more of the object.
+    this.plane.onBeforeRender = (_renderer, _scene, { position }) => {
+      const above = (position.y - this.plane.position.y) / position.length();
+      this.planeMaterial.opacity = Math.min(1, this.settings.strength * this.fade * 2) * THREE.MathUtils.smoothstep(above, -0.3, -0.1);
+    };
     scene.add(this.plane);
 
     this.camera = new THREE.OrthographicCamera(-this.size / 2, this.size / 2, this.size / 2, -this.size / 2, 0, this.height);
@@ -143,7 +150,6 @@ export class ContactShadow {
     const opacity = this.settings.enabled ? this.settings.strength * this.fade : 0;
     this.plane.visible = opacity > 0.001;
     if (!this.plane.visible || typeof renderer.setRenderTarget !== 'function') return;
-    this.planeMaterial.opacity = Math.min(1, opacity * 2);
 
     const background = scene.background;
     const overrideMaterial = scene.overrideMaterial;

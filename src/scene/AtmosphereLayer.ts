@@ -4,6 +4,7 @@ import type { AtmosphereSettings } from '../types.js';
 
 const HAZE_COUNT = 220;
 const DUST_COUNT = 3500;
+const DUST_SIZE = 0.11;
 /** World radius the runtime frames every shape to. */
 const SUBJECT_RADIUS = 1.2;
 
@@ -67,10 +68,23 @@ void main(){ vec2 c = gl_PointCoord - .5; float r = dot(c, c) * 4.; if (r > 1.) 
     const dustGeometry = new THREE.BufferGeometry();
     dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
     this.dustTexture = roundDot();
-    this.dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
-      size: 0.11, map: this.dustTexture, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
+    const dustMaterial = new THREE.PointsMaterial({
+      size: DUST_SIZE, map: this.dustTexture, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.dust = new THREE.Points(dustGeometry, dustMaterial);
     this.dust.frustumCulled = false;
+    // Framing backs the camera off as the lens gets longer, which would thin the dust out and
+    // leave the camera beyond it. Stretching the field along the line of sight by the same
+    // factor keeps every speck as it shows at the default 50°; wider lenses are left alone.
+    // Done per draw, so an export uses the camera it is drawn with.
+    const stretch = new THREE.Matrix4();
+    this.dust.onBeforeRender = (_renderer, _scene, camera) => {
+      const q = camera instanceof THREE.PerspectiveCamera ? Math.max(1, Math.tan(THREE.MathUtils.degToRad(25)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) : 1;
+      // In view space that is a z scale about the origin's depth.
+      stretch.makeScale(1, 1, q).elements[14] = (1 - q) * camera.matrixWorldInverse.elements[14]!;
+      this.dust.matrixWorld.multiplyMatrices(camera.matrixWorld, stretch).multiply(camera.matrixWorldInverse).multiply(this.dust.matrix);
+      dustMaterial.size = DUST_SIZE * q;
+    };
 
     this.haze.visible = this.dust.visible = false;
     scene.add(this.haze, this.dust);

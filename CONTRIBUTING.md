@@ -150,7 +150,7 @@ broken pre-work:
   correctly, or an exported PNG has the right pixels. Every milestone in this
   repo's `BRIEF.md` was verified this way against a live `npm run dev` server
   before being marked done; see `app/e2e/verify-m3.mjs` for a worked example
-  (12 assertions against a real Playwright session) and the root README's
+  (assertions against a real Playwright session) and the root README's
   "Manual verification checklist" for the harness-level equivalent.
 - New UI-facing PRs should include or extend a Playwright check for the
   behavior they add, not just a passing typecheck.

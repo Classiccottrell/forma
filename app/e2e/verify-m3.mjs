@@ -121,6 +121,117 @@ async function main() {
     await ctx.close();
   }
 
+  // --- 3b. Camera controls start from the view on screen ---
+  {
+    // Low, Medium and High are Particles choices too, so look inside the named group.
+    const choice = (page, group, name) => page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true });
+    const pose = (page) => page.evaluate(() => {
+      const { position: { x, y, z }, far } = window.__formaDebug.camera;
+      const distance = Math.hypot(x, y, z);
+      return { turn: Math.atan2(x, z) * 180 / Math.PI, tilt: Math.asin(y / distance) * 180 / Math.PI, distance, far };
+    });
+    const show = ({ turn, tilt, distance }) => `turn ${turn.toFixed(2)} tilt ${tilt.toFixed(2)} distance ${distance.toFixed(2)}`;
+    const middle = async (page) => {
+      const box = await page.getByTestId('viewport-host').boundingBox();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    };
+    // A fresh editor for each check, and an error is a FAIL, so none can spoil or stop the others.
+    const check = async (name, options, run) => {
+      const ctx = await browser.newContext(options);
+      try {
+        const page = await ctx.newPage();
+        await page.goto(URL);
+        await page.waitForFunction(() => !!window.__formaDebug);
+        if (options.viewport) await page.getByTestId('panel-toggle').click(); // starts closed at phone width
+        await page.getByTestId('section-header-camera').click();
+        const [ok, detail] = await run(page, await pose(page));
+        record(name, ok, detail);
+      } catch (err) {
+        record(name, false, err.message.split('\n').slice(0, 3).join(' '));
+      }
+      await ctx.close();
+    };
+
+    // Reduced motion, so the view stops where the drag does.
+    await check('camera: Low pressed again after a drag goes back to its tilt and keeps the turn', { reducedMotion: 'reduce' }, async (page) => {
+      const low = choice(page, 'Angle', 'Low');
+      await low.click();
+      const [x, y] = await middle(page);
+      const seen = [];
+      let ok = true;
+      // The second drag goes straight down, so Low then asks for the turn and tilt already stored:
+      // the camera must still move, although no setting changes.
+      for (const across of [150, 0]) {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + across, y + 60, { steps: 10 });
+        await page.mouse.up();
+        const dragged = await pose(page);
+        await low.click();
+        const again = await pose(page);
+        const turned = Math.abs(dragged.turn) > 5 && Math.abs(dragged.tilt + 6) > 5;
+        ok &&= turned && Math.abs(again.tilt + 6) < 0.1 && Math.abs(again.turn - dragged.turn) < 0.1;
+        seen.push(`dragged to ${show(dragged)}, then ${show(again)}`);
+      }
+      return [ok, seen.join('; ')];
+    });
+
+    await check('camera: Reset view also restores lens, placement, fill and move', { reducedMotion: 'reduce' }, async (page, opening) => {
+      await choice(page, 'Lens presets', '135').click();
+      await choice(page, 'Placement', 'Left third').click();
+      await choice(page, 'Fill', 'Wide').click();
+      await choice(page, 'Camera move', 'Arc').click();
+      const changed = await pose(page);
+      await page.getByTestId('reset-camera').click();
+      const reset = await pose(page);
+      const same = ['turn', 'tilt', 'distance'].every((key) => Math.abs(reset[key] - opening[key]) < 0.01);
+      const checked = [];
+      for (const [group, name] of [['Placement', 'Centre'], ['Fill', 'Medium'], ['Camera move', 'Still']]) {
+        if (await choice(page, group, name).isChecked()) checked.push(name);
+      }
+      return [changed.distance > opening.distance * 2 && same && checked.length === 3, `opened at ${show(opening)}, changed to ${show(changed)}, reset to ${show(reset)}, checked=${checked}`];
+    });
+
+    await check('camera: 135 mm with Wide fill on a phone is inside the far plane', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, async (page, opening) => {
+      await choice(page, 'Lens presets', '135').click();
+      await choice(page, 'Fill', 'Wide').click();
+      const { distance, far } = await pose(page);
+      return [distance > opening.distance * 2 && distance + 1.2 < far, `distance=${distance.toFixed(1)} far=${far}`]; // the object is 1.2 in radius
+    });
+
+    await check('camera: Push in keeps the scroll zoom', { reducedMotion: 'no-preference' }, async (page, opening) => {
+      await choice(page, 'Camera move', 'Push in').click();
+      // Software GL draws a few frames a second, so wait for the move and for frames, not for a time.
+      await page.waitForFunction((distance) => window.__formaDebug.camera.position.length() < distance * 0.999, opening.distance);
+      const [x, y] = await middle(page);
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, 500);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+      await choice(page, 'Camera move', 'Still').click();
+      const { distance } = await pose(page);
+      return [distance > opening.distance * 1.2, `distance ${opening.distance.toFixed(2)} -> ${distance.toFixed(2)}`];
+    });
+
+    await check('camera: the floor shadow still shows at 135 mm and Low, just under the floor', { reducedMotion: 'reduce' }, async (page) => {
+      await choice(page, 'Lens presets', '135').click();
+      await choice(page, 'Angle', 'Low').click();
+      const y = await page.evaluate(() => window.__formaDebug.camera.position.y);
+      const shadow = page.getByLabel('Floor shadow');
+      // The panel lies over the host, and the shadow's own sliders come and go in it: mask it.
+      const shot = async () => {
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+        return page.getByTestId('viewport-host').screenshot({ mask: [page.getByTestId('control-panel')] });
+      };
+      const on = await shot();
+      const steady = on.equals(await shot());
+      await shadow.uncheck();
+      const changed = !on.equals(await shot());
+      await shadow.check(); // back to the first picture, so nothing but the shadow made the difference
+      const back = on.equals(await shot());
+      return [y < -1.3 && steady && changed && back, `camera y=${y.toFixed(2)} steady=${steady} off differs=${changed} back on matches=${back}`]; // the floor is never lower than -1.21
+    });
+  }
+
   // --- 4. Mobile / narrow viewport ---
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

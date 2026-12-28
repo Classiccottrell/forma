@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { LENS_PRESETS, fovForLens, lensForFov, computeFraming, applyFraming } from '../src/index.js';
+import { CAMERA_FAR } from '../src/scene/framing.js';
 
 describe('lens presets', () => {
   it('converts focal length to a vertical angle on a 24 mm frame height, and back', () => {
@@ -14,7 +15,7 @@ describe('lens presets', () => {
   it('keeps the object the same height on screen at every preset lens, within 3%', () => {
     const [w, h] = [1200, 800];
     const heights = [...LENS_PRESETS, 14, 200].map((mm) => {
-      const camera = new THREE.PerspectiveCamera(fovForLens(mm), w / h, 0.1, 100);
+      const camera = new THREE.PerspectiveCamera(fovForLens(mm), w / h, 0.1, CAMERA_FAR);
       camera.position.set(0, 0, 1);
       applyFraming(camera, new THREE.Vector3(), w, h, computeFraming(camera.fov, w, h));
       camera.updateMatrixWorld();
@@ -28,5 +29,7 @@ describe('lens presets', () => {
       if ((LENS_PRESETS as readonly number[]).includes(mm)) expect(Math.abs(px / ref - 1)).toBeLessThan(0.03);
       expect(far).toBe(true); // nothing clipped by the far plane, up to 200 mm
     }
+    // The furthest out the controls go: the longest lens with Wide fill, on a phone.
+    expect(computeFraming(fovForLens(200), 390, 844, { fill: 0.25 }).distance + 1.2).toBeLessThan(CAMERA_FAR);
   });
 });

@@ -233,7 +233,7 @@ node e2e/verify-m3.mjs                     # shell 2, from app/
 ```
 
 See the root README's "Editor UX (M3)" section for what `verify-m3.mjs`
-actually checks (12 assertions against a live Playwright/chromium session). For
+actually checks (in a live Playwright/chromium session). For
 texture review, inspect `/textures/<stable-id>/` requests after selecting each
 local PBR entry.
 
