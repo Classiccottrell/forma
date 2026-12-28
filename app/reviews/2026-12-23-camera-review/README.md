@@ -36,7 +36,7 @@ Also found, and fixed on the same branch:
 Each roll was drawn with and without its object, using the same random seeds on both builds. The score is how far the colours inside the object's outline moved (CIE Lab distance, 90th percentile). Under 8 looked barely there by eye, so that counts as a fail.
 
 - Of the 17 clear rolls that still fail, 6 are Courtyard with Invert, which turns its dark backdrop nearly white.
-- Studio and Courtyard get their reflections from a photo that loads after the scene appears. Without it, 31 of the 180 fail, and 16 of those are plain glass on Courtyard.
+- Studio uses procedural reflections. Of the three backdrops, only Courtyard loads an HDR photo for reflections after the scene appears. Without it, 31 of the 180 fail, and 16 of those are plain glass on Courtyard.
 
 ## Still open
 
