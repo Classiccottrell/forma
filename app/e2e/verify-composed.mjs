@@ -59,6 +59,35 @@ async function stroke(tab) {
   await tab.mouse.move(width * 0.75, height * 0.49, { steps: 6 });
   await tab.evaluate(() => new Promise(requestAnimationFrame));
 }
+// Check the bytes and the actual GPU uploads. The built-in fallback can
+// produce a convincing image even when every external file is missing.
+const sky = 'environments/studio-small-01.hdr';
+const maps = ['color', 'normal', 'roughness'].map((map) => 'textures/brushed-metal/' + map + '.jpg');
+function includesFiles(text, paths) {
+  const data = JSON.parse(/"inlineAssets":(\{[^}]*\})/.exec(text)?.[1] ?? '{}');
+  return !text.includes(origin) && Object.keys(data).length === paths.length && paths.every((path) =>
+    data[path]?.split(',')[1] === readFileSync(join(APP, 'public', path)).toString('base64'));
+}
+function observeUploads() {
+  if (!['blob:', 'file:'].includes(location.protocol)) return;
+  const uploads = window.uploads = { hdr: false, maps: [] };
+  const gl = WebGL2RenderingContext.prototype;
+  const upload = gl.texSubImage2D;
+  gl.texSubImage2D = function (...args) {
+    const pixels = args.at(-1);
+    if (args[4] === 1024 && args[5] === 512 && ArrayBuffer.isView(pixels)) uploads.hdr = true;
+    if (pixels instanceof HTMLImageElement && pixels.src.startsWith('data:image/jpeg')) {
+      uploads.maps.push(pixels.src.length);
+    }
+    return upload.apply(this, args);
+  };
+}
+async function verifyMetal(tab) {
+  await ready(tab);
+  // Brushed Metal preserves the editor's tint and uses the normal and roughness maps.
+  const sizes = maps.slice(1).map((path) => 'data:image/jpeg;base64,'.length + readFileSync(join(APP, 'public', path)).toString('base64').length);
+  await tab.waitForFunction((required) => window.uploads.hdr && required.every((n) => window.uploads.maps.includes(n)), sizes, { timeout: 60000 });
+}
 let browser;
 try {
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-video-decode'] });
@@ -73,6 +102,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   ctx.on('page', (tab) => tab.on('pageerror', (error) => errors.push(error.message)));
   await ctx.addInitScript(() => { if (location.protocol === 'http:') localStorage.setItem('forma:onboarding-dismissed', '1'); });
+  await ctx.addInitScript(observeUploads);
   const editor = await ctx.newPage();
   let mode = 'live', remote = 0, local = 0;
   await editor.route(/\/(funnel|flow-field|grain-field)\.html$/, (route) => {
@@ -129,7 +159,34 @@ try {
   const riding = await save(editor, 'save-scene-riding-the-current');
   const dust = await save(editor, 'save-scene-thinning-into-dust');
   check('built-in looks omit the exporting host', !well.text.includes(origin) && !riding.text.includes(origin));
-  check('Softbox keeps its HDR source', dust.text.includes('"assetBase":"' + site + '"'));
+  check('Dust includes the exact Softbox HDR', includesFiles(dust.text, [sky]));
+
+  const metal = {
+    shapeId: 'sphere', shapeParams: { radius: 1, detail: 3 },
+    materialId: 'chrome', materialParams: { color: '#e8ebf2', roughness: 0.05 },
+    environmentId: 'softbox', environmentParams: {}, effectIds: [], effectParams: {},
+    textureId: 'brushed-metal', textureParams: { scale: 2, intensity: 1 },
+  };
+  await editor.getByTestId('import-composition').setInputFiles({
+    name: 'metal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(metal)),
+  });
+  await editor.getByText('Imported metal.json.').waitFor();
+  await editor.getByTestId('copy-code-btn').click();
+  const code = await editor.getByTestId('embed-output').inputValue();
+  check('Copy code still points at the hosted player and assets', code.includes('"assetBase":"' + site + '"') && code.includes(site + 'embed/forma.') && !code.includes('inlineAssets'));
+  const unavailable = site + maps[1];
+  await editor.route(unavailable, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>File missing</title>' }));
+  await editor.getByTestId('download-html-btn').click();
+  const error = editor.locator('.export-panel [role="alert"]');
+  await error.waitFor();
+  check('a missing texture reports which asset to retry', (await error.innerText()).includes(maps[1]));
+  await editor.unroute(unavailable);
+  const standalone = await save(editor, 'download-html-btn');
+  check('retry bundles just Softbox and Brushed Metal', includesFiles(standalone.text, [sky, ...maps]));
+  const [previewTab] = await Promise.all([ctx.waitForEvent('page'), editor.getByTestId('preview-embed-btn').click()]);
+  await verifyMetal(previewTab);
+  check('Preview uploads HDR lighting and both surface maps', await previewTab.title() === 'Forma scene');
+  await previewTab.close();
   await editor.close();
 
   const requests = [];
@@ -147,6 +204,28 @@ try {
   check('the field publishes flow and palette', state.field && state.palette);
   check('the pointer reaches the background through the object', state.transparent && state.pointer.active && state.pointer.x === 760);
   await file.close();
+  check('the custom scene plays from disk without requests', requests.length === 0);
+  for (const [saved, cursor] of [[riding, 'vortex'], [dust, 'attract']]) {
+    const offline = await ctx.newPage();
+    await offline.setViewportSize({ width: 640, height: 440 });
+    await offline.goto(saved.url);
+    await ready(offline);
+    if (saved === dust) {
+      await offline.waitForFunction(() => document.querySelector('[data-forma-composed]').formaPlayer.runtime.loadedEnvironment);
+      check('Dust applies the local HDR', await offline.evaluate(() => window.uploads.hdr));
+    }
+    await stroke(offline);
+    const s = await snapshot(offline);
+    check(saved.name + ' works offline', s.members === 'forma,linefield' && s.mode === cursor && !requests.length);
+    await offline.close();
+  }
+  const metalTab = await ctx.newPage();
+  await metalTab.setViewportSize({ width: 640, height: 440 });
+  await metalTab.goto(standalone.url);
+  await verifyMetal(metalTab);
+  await metalTab.screenshot({ path: join(OUT, 'metal.png') });
+  check('standalone HDR and texture uploads work offline', requests.length === 0);
+  await metalTab.close();
 
   // The untouched exported showcase, entirely offline, including the first frame.
   requests.length = 0;

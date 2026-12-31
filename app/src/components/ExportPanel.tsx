@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { bakeJoinsCurrent, isLinefieldBake, composeScene, deserializeComposition, environmentRegistry, textureRegistry, exportPNG, generateEmbedCode, generateStandaloneHtml, serializeComposition, type Composition, type EmbedOptions, type FormaScene } from 'forma';
+import { deserializeComposition, exportPNG, generateEmbedCode, serializeComposition, type Composition, type FormaScene } from 'forma';
 import { scenes } from 'virtual:forma-scenes';
 import { LINEFIELD_PIECES, type ComposedScene, type LinefieldPiece } from 'forma/content';
 import type { PresentationState } from './Viewport';
@@ -23,33 +23,14 @@ const SCALES = [[1, '1×'], [2, '2×'], [4, '4×']] as const;
 const GRADIENT_BACKDROP = 'linear-gradient(180deg,#202634,#7b7088 58%,#d49a7f)';
 
 /** Where the hosted bundle and assets live: next to this app, wherever it is deployed. */
-function hosted(): Pick<EmbedOptions, 'libraryUrl' | 'assetBase'> {
+function hosted() {
   return {
     libraryUrl: new URL(`embed/forma.v${__FORMA_VERSION__}.js`, document.baseURI).href,
     assetBase: new URL('./', document.baseURI).href,
   };
 }
 
-/** Where linefield's baked pieces are published. A composed scene is built on one. */
-const LINEFIELD_DOWNLOADS = (import.meta.env.VITE_LINEFIELD_DOWNLOADS as string | undefined) ?? 'https://classiccottrell.github.io/linefield/downloads/';
 const PIECES = Object.entries(LINEFIELD_PIECES).map(([key, info]) => [key as LinefieldPiece, info.title] as const);
-
-// Prefer the published drawing. If it is unavailable, use the exact
-// background that was packaged with the live showcase on this site.
-async function loadBackground(slug: LinefieldPiece) {
-  const load = async (url: URL, signal?: AbortSignal) => {
-    const response = await fetch(url, { signal });
-    const html = response.ok ? await response.text() : '';
-    if (!isLinefieldBake(html) || !bakeJoinsCurrent(html)) throw new Error(`Could not load ${LINEFIELD_PIECES[slug].title}. Try again later.`);
-    return html;
-  };
-  try {
-    return { html: await load(new URL(`${slug}.html`, LINEFIELD_DOWNLOADS), AbortSignal.timeout(4000)), snapshot: false };
-  } catch {
-    const url = new URL(`${BASE_URL}linefield/${slug}.html`, document.baseURI);
-    return { html: await load(url), snapshot: true };
-  }
-}
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -92,7 +73,7 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
   const importInputRef = useRef<HTMLInputElement>(null);
   const maxSide = scene?.renderer.capabilities.maxTextureSize ?? 4096;
 
-  const embedOptions = (): EmbedOptions => ({
+  const embedOptions = () => ({
     ...hosted(),
     view: currentView(scene, presentation, spin),
     height,
@@ -115,47 +96,19 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
     }
     notify('Building the page…');
     try {
-      const show = pair === 'editor' ? undefined : pair;
-      const slug = show?.piece ?? piece;
-      const spot = LINEFIELD_PIECES[slug];
       const options = embedOptions();
-      // A fully inlined page should be portable between hosts. Keep a base
-      // only for the files the runtime can still ask the server to supply.
-      const object = show?.composition ?? composition;
-      if (!environmentRegistry.require(object.environmentId).hdrPath && !textureRegistry.require(object.textureId ?? 'none').pack) {
-        delete options.assetBase;
-      }
-      const [bake, inlineLibrary] = await Promise.all([
-        pair && loadBackground(slug),
-        fetch(options.libraryUrl!).then((r) => {
-          if (!r.ok) throw new Error(`Could not load the embed bundle (${r.status}).`);
-          return r.text();
-        }),
-      ]);
-      let html;
-      if (bake) {
-        html = composeScene(bake.html, object, {
-          ...options, inlineLibrary,
-          view: show?.view ?? { ...options.view, anchor: spot.anchor, fill: spot.fill },
-          linefield: show?.linefield,
-          flowGain: show?.flowGain ?? spot.flowGain,
-          title: show?.name ?? `Forma on ${spot.title}`,
-        });
-      } else {
-        html = generateStandaloneHtml(composition, { ...options, inlineLibrary, height: '100vh', title: 'Forma scene' });
-        if (background) html = html.replace('height:100vh', `background:${background};height:100vh`);
-      }
+      const { buildPage } = await import('../scenePage');
+      const { html, name, snapshot } = await buildPage(composition, options, piece, background, pair);
       const blob = new Blob([html], { type: 'text/html' });
-      const note = bake?.snapshot ? ' Used the drawing saved with this version of Forma.' : '';
+      const note = snapshot ? ' Used the drawing saved with this version of Forma.' : '';
       if (tab) {
         const url = URL.createObjectURL(blob);
         tab.location.href = url;
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
         notify('Preview opened in a new tab.' + note);
       } else {
-        const name = (show?.id ?? (bake ? `forma-on-${slug}` : 'forma-scene')) + '.html';
         download(blob, name);
-        notify(`Downloaded ${name}.${bake ? ' Both layers are in one file.' : ''}${note}`);
+        notify(`Downloaded ${name}.${pair ? ' Both layers are in one file.' : ''}${note}`);
       }
     } catch (err) {
       tab?.close();
@@ -223,7 +176,7 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
           <button type="button" className="btn" onClick={() => exportPage('Download')} data-testid="download-html-btn">Download HTML</button>
           <button type="button" className="btn" onClick={() => exportPage('Preview')} data-testid="preview-embed-btn">Preview</button>
         </div>
-        <p className="field-help">Keeps the camera, backdrop, spin and shadow. Playback pauses offscreen.</p>
+        <p className="field-help">Copy code uses the hosted player. Download HTML includes the player, lighting and textures for offline use.</p>
       </div>
 
       <div className="export-group" role="group" aria-labelledby="export-composed-title">

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { TexturePackLoader } from '../texture/loader.js';
 import type { Composition } from '../types.js';
 import { FormaRuntime, hasOpticsMotion } from './FormaRuntime.js';
 import { replaceRetiredShape } from './retiredShapes.js';
@@ -37,9 +39,10 @@ export interface EmbedView {
 
 export interface EmbedPlayerOptions {
   view?: EmbedView;
-  /** Base URL holding `textures/` and `environments/` (texture packs and the HDRs two
-   * environments use). Without it those fall back to their built-in look. */
+  /** Base URL holding `textures/` and `environments/`. */
   assetBase?: string;
+  /** A standalone scene resolves its own files locally, even on a page with other embeds. */
+  inlineAssets?: Readonly<Record<string, string>>;
   /** Render resolution cap. Default min(devicePixelRatio, 2). */
   maxPixelRatio?: number;
   /** Build only once the element nears the viewport. Default true. */
@@ -218,12 +221,21 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
       rejectReady(error);
       return;
     }
-    // A relative base ("../") is relative to the page, as a relative script src would be.
-    const base = options.assetBase && typeof document !== 'undefined' ? new URL(options.assetBase, document.baseURI).href : options.assetBase;
+    // Keep the normal loader paths, but give a portable page its own resolver.
+    // Never redirect another Three scene on the same page, or fetch missing files.
+    const files = options.inlineAssets;
+    const root = 'forma:/';
+    const manager = files && new THREE.LoadingManager().setURLModifier((url) => {
+      const data = files[url.slice(root.length)];
+      return data?.startsWith('data:') ? data : 'data:,';
+    });
+    const base = files ? root : options.assetBase && new URL(options.assetBase, document.baseURI).href;
     runtime = new FormaRuntime({
       scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer,
       ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose,
       presence: hasOpticsMotion(composition),
+      textureLoader: manager && new TexturePackLoader(manager),
+      environmentLoader: manager && new HDRLoader(manager),
       textureBaseUrl: base ? new URL('textures/', base).href : undefined,
       environmentBaseUrl: base ? new URL('environments/', base).href : undefined,
       onAssetReady() {

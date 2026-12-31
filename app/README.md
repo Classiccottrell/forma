@@ -84,10 +84,13 @@ leave the editor alone. [See the desktop and phone review](reviews/2026-12-31-wa
   to build with the checked-in copies alone.
 - Export tries the published drawing first. After four seconds, or if the
   response is unusable, it tries the background packaged with the site
-  and identifies that copy in the status message. Downloaded files include
-  the drawing and the player. Scenes with external HDR lighting or texture
-  packs can still request those assets and use their built-in fallback
-  when offline.
+  and identifies that copy in the status message.
+- **Download HTML** and **Preview** share [one page builder](src/scenePage.ts).
+  They include the player, the drawing if selected, and the lighting and
+  texture files for that scene. This makes the saved page portable. A
+  Softbox file is larger because it carries the HDR. If a required
+  file is unavailable, retry once the connection returns. **Copy code**
+  keeps the player and assets hosted for use on a website.
 - The posters and three-states images live in `public/home/`. Run
   `node scripts/capture-home-stills.mjs` with the dev server up after
   changing a scene. Pass `--scene=into-the-well` for just that poster.

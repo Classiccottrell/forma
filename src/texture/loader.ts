@@ -50,6 +50,8 @@ export function assertTexturePackManifest(value: unknown): asserts value is Text
 export class TexturePackLoader {
   private readonly cache = new Map<string, CacheEntry>();
 
+  constructor(private readonly manager?: THREE.LoadingManager) {}
+
   loadTexturePack(manifest: TexturePackManifest, baseUrl: string, options: TexturePackLoadOptions = {}): Promise<LoadedTexturePack> {
     assertTexturePackManifest(manifest);
     const requested = mapNames.filter((map) => manifest[map]).map((map) => [map, resolveTextureUrl(manifest[map]!, baseUrl)] as const);
@@ -95,7 +97,7 @@ export class TexturePackLoader {
     const promise = new Promise<THREE.Texture>((resolve, reject) => { resolveTexture = resolve; rejectTexture = reject; });
     const entry: CacheEntry = { refs: 1, promise, abort: () => { if (request) request.src = ''; } };
     this.cache.set(url, entry);
-    request = new THREE.ImageLoader().load(url, (image) => {
+    request = new THREE.ImageLoader(this.manager).load(url, (image) => {
       const texture = new THREE.Texture(image);
       texture.needsUpdate = true;
       if (entry.disposed) { texture.dispose(); return; }

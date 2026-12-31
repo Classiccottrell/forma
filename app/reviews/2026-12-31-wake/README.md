@@ -51,13 +51,11 @@ It cannot measure playback speed on another device.
 
 ## What to try
 
-1. Download Into the Well, disconnect and open the file. The recorded
-   test loads the page from disk with networking disabled. Neither
-   layer makes an HTTP request. Into the Well and Riding the Current use
-   built-in lighting, so they omit the exporting server’s address.
-   Thinning into Dust keeps that address for its Softbox HDR. Edits that
-   use HDR lighting or texture packs can fall back to a built-in look
-   offline.
+1. Download the three finished scenes. Disconnect and open Into the
+   Well. Neither layer needs a server. Into the Well and Riding the
+   Current use built-in lighting. Thinning into Dust includes the
+   Softbox HDR. Its opening frame consists of gas particles. To see
+   what the lighting changes on a solid, try the Chrome test below.
 2. Press Space. The trail clears and both layers hold their positions.
    Change the window from landscape to portrait. The stone should stay
    at the mouth of the funnel. Press Space again and move the pointer.
@@ -142,6 +140,19 @@ is controlled to exercise current, older and unavailable versions.
 The browser opens previews and saves actual HTML files. The test compares
 paused composite frames, checks the moving object's dispersion and
 reads the trail pixels separately. It also opens all three hosted pages.
+
+## Check the finish offline
+
+Use **Chrome** as the material, **Brushed Metal** as the texture and **Softbox**
+as the environment. Compare **Preview** with **Download HTML** opened
+from disk. The player and all four files are inside the download.
+**Copy code** keeps them on the server. The test blocks one texture,
+checks that the editor identifies it and retries the download. With
+network access disabled, it checks the embedded bytes against the source
+files and observes WebGL upload the lighting, normal and roughness maps.
+Brushed Metal keeps the colour of the material.
+
+## Homepage checks
 
 I checked the homepage posters at nine widths from 320 to 1440 pixels.
 The contrast check hid only the letter fills and measured the backgrounds

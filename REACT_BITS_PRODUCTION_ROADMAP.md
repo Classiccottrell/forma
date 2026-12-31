@@ -38,10 +38,12 @@ Move across the rings to draw a trail. Pause with Space, resize the page
 and resume. A host can pause, resume or dispose of the player through
 the composed element. The other two scenes keep their own cursor modes.
 
-I ran the same 36 browser checks twice, once with the new [Linefield
-files](https://github.com/Classiccottrell/linefield/pull/47) and once with the
-currently published files. Both runs passed. Verify the live downloads
-again before the Forma release. The portfolio follows both.
+[Preview and Download HTML](app/reviews/2026-12-31-wake/README.md#check-the-finish-offline)
+now include the scene's lighting and texture files. Copy code still uses
+hosted assets. Run the [joint browser checks](app/e2e/verify-composed.mjs)
+with the [new Linefield files](https://github.com/Classiccottrell/linefield/pull/47)
+and again with the published files. Verify the live downloads before the
+Forma release. The portfolio follows both.
 
 ## Material release plan · 2026-12-09
 
