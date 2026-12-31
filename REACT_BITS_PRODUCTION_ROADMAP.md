@@ -17,6 +17,12 @@ and camera choices in items 1–4 below. The [renderer change](https://github.co
 keeps ripples on the surface during an orbit. The editor and paused
 embeds repaint when the active lighting or texture arrives. Switching
 back to Studio while Softbox is loading discards the late result.
+[Pause](app/reviews/2026-12-31-studio/README.md#hold-the-water-while-editing) now holds through
+edits to Melt, Form, Scroll preview and the layout as well as changes to
+the system motion preference. The editor uses the scheduler's manual mode
+to draw an edit at the held time. [The browser test](app/e2e/verify-material-studies.mjs)
+checks that the water changes on edit, stays still between edits and
+shows the arriving light before a resize.
 
 For the library check, all 34 shapes have transparent liquid captures at
 16%, 52% and 93% melt. See [the first 18](app/reviews/2026-12-31-studio/liquid-shapes-1.webp)

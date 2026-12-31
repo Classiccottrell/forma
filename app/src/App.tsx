@@ -79,26 +79,14 @@ export default function App() {
   const [previewMode, setPreviewMode] = useState<'object' | 'landing' | 'card' | 'mobile'>('object');
   const [previewCopy, setPreviewCopy] = useState({ eyebrow: 'A DIFFERENT PERSPECTIVE', headline: 'Shape the feeling of a page.', body: 'An object with room for your story.', tone: 'light' as 'light' | 'dark' });
   const reducedMotion = useReducedMotion();
-  const [motionPaused, setMotionPaused] = useState(reducedMotion);
+  const [motionPaused, setMotionPaused] = useState(false);
   const { past, future } = useRef<{ past: HistoryEntry[]; future: HistoryEntry[] }>({ past: [], future: [] }).current;
 
+  // Keep a still chosen while browsing shots after the OS allows motion.
+  // Ordinary edits and changes of view leave a viewer's Pause alone.
   useEffect(() => {
-    if (!scheduler) return;
-    if (motionPaused || reducedMotion) {
-      scheduler.stop();
-      if (scene && runtime && (reducedMotion || cinematic || current.materialId === 'optics')) {
-        // Paint the still immediately. onAssetReady repaints after an
-        // asynchronous environment or texture finishes loading.
-        runtime.update(0, 0);
-        scene.render();
-      }
-    } else scheduler.start();
-  }, [scheduler, motionPaused, reducedMotion, scene, runtime, current, previewMode, cinematic]);
-
-  // Browsing shots also works as a stills viewer. Ordinary edits retain their usual playback.
-  useEffect(() => {
-    if (reducedMotion || (!cinematic && current.materialId !== 'optics')) setMotionPaused(reducedMotion);
-  }, [current, reducedMotion]);
+    if (reducedMotion && (cinematic || current.materialId === 'optics')) setMotionPaused(true);
+  }, [current.materialId, cinematic, reducedMotion]);
 
   // A reload of this tab reopens its current composition and camera. A new
   // visit still opens the default because history state belongs to one entry.
@@ -141,15 +129,18 @@ export default function App() {
     setMotionPaused(false);
   }
 
-  // The contact shadow is rendered under the object by the runtime; Presentation drives it.
   useEffect(() => {
-    if (!runtime || !scene) return;
-    runtime.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
-    if (motionPaused || reducedMotion) {
-      runtime.update(0, 0);
-      scene.render();
-    }
-  }, [runtime, scene, motionPaused, reducedMotion, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
+    runtime?.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
+  }, [runtime, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
+
+  // Only Replay restarts the clock. A material, lighting or shadow edit
+  // gets one draw at the held time, including the current ripple phase.
+  useEffect(() => {
+    if (!scheduler || !scene || scene.contextLost) return;
+    scheduler.setManual(motionPaused || reducedMotion);
+    if (scheduler.isManual) scheduler.step(0);
+  }, [scene, scheduler, motionPaused, reducedMotion, current, previewMode,
+    presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
 
   // Reserve a copy area in each preview, and keep the object clear of the
   // editor chrome in Object view.
@@ -184,11 +175,9 @@ export default function App() {
       // The renderer's resize observer clears the drawing buffer. When
       // motion is stopped, repaint after that resize has taken effect.
       cancelAnimationFrame(redraw);
-      if (!scheduler?.isRunning) {
+      if (scheduler?.isManual) {
         redraw = requestAnimationFrame(() => {
-          if (scene.contextLost || scheduler?.isRunning) return;
-          if (reducedMotion) runtime?.update(0, 0);
-          scene.render();
+          if (!scene.contextLost && scheduler.isManual) scheduler.step(0);
         });
       }
     };
@@ -202,7 +191,7 @@ export default function App() {
       window.removeEventListener('resize', measure);
       cancelAnimationFrame(redraw);
     };
-  }, [scene, scheduler, runtime, reducedMotion, collapsed, previewMode, closeShot, presentation.fov, presentation.zoom]);
+  }, [scene, scheduler, collapsed, previewMode, closeShot, presentation.fov, presentation.zoom]);
 
   // Only changes that move the camera should restore a view on undo.
   function snapshot(withView: boolean): HistoryEntry {
@@ -388,7 +377,7 @@ export default function App() {
             Cinematic
           </button>
           <label htmlFor="preview-context">View as</label>
-          <select id="preview-context" aria-label="View as" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); if (!cinematic) setMotionPaused(reducedMotion); }}>
+          <select id="preview-context" aria-label="View as" value={previewMode} onChange={(event) => setPreviewMode(event.target.value as typeof previewMode)}>
             <option value="object">Object</option>
             <option value="landing">Landing page</option>
             <option value="card">Card</option>
@@ -458,7 +447,10 @@ export default function App() {
           setPresentation((current) => ({ ...current, ...patch }));
         }}
         onMatterChange={(matter) => applyTracked({ matter })}
-        onScrollPreview={(progress) => runtime?.setMatterScroll(progress)}
+        onScrollPreview={(progress) => {
+          runtime?.setMatterScroll(progress, scheduler?.isManual);
+          if (scheduler?.isManual && !scene?.contextLost) scheduler.step(0);
+        }}
         spin={spin}
         onAtmosphereChange={(atmosphere) => applyTracked({ atmosphere })}
       />

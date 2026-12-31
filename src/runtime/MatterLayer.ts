@@ -59,6 +59,7 @@ export class MatterLayer {
   private geometryVersion = 0;
   private resampleAt = 0;
   private formW: number[] = [1, 0, 0];
+  private lastForm: MatterSettings['form'] | null = null;
   private disperseNow = 0;
   private loopT = 0;
   private elapsed = 0;
@@ -250,8 +251,13 @@ void main() {
   }
 
   /** Scroll progress through the host element, 0 (just entering) .. 1 (leaving). */
-  setScroll(progress: number): void {
+  setScroll(progress: number, immediate = false): void {
     this.scroll = clamp01(Number.isFinite(progress) ? progress : 0);
+    if (immediate) this.triggerNow = this.scrollTarget();
+  }
+
+  private scrollTarget(): number {
+    return ease(clamp01(1 - Math.abs(this.scroll - 0.5) * 2.4));
   }
 
   /** 0..1: the current trigger value (Loop, Hover, Enter or Scroll), eased. */
@@ -271,7 +277,7 @@ void main() {
   }
 
   /** Per frame, before rendering. `dt` and `elapsed` in seconds. */
-  update(dt: number, elapsed: number, requestedMotion = false): void {
+  update(dt: number, elapsed: number, useMotionPose = false): void {
     this.elapsed = elapsed;
     const s = this.settings;
     if (!s || !this.source) return;
@@ -283,7 +289,7 @@ void main() {
     // being over the canvas at all, or scroll progress. Reduced motion holds it at rest.
     // Read the live value. A scene opened under reduced motion can
     // resume on this same runtime without rebuilding the particle system.
-    const reducedMotion = this.motionPreference?.matches && !requestedMotion;
+    const reducedMotion = this.motionPreference?.matches && !useMotionPose;
     const triggered = s.motion !== 'manual' && !reducedMotion;
     if (!triggered) {
       this.triggerNow = 0;
@@ -300,7 +306,7 @@ void main() {
         target = this.pointerActive ? 1 : 0;
       } else {
         // Scroll: apart in the middle of the pass, together as it enters and leaves.
-        target = ease(clamp01(1 - Math.abs(this.scroll - 0.5) * 2.4));
+        target = this.scrollTarget();
       }
       this.triggerNow += (target - this.triggerNow) * Math.min(1, dt * (s.motion === 'scroll' ? 6 : 2.2));
     }
@@ -310,7 +316,12 @@ void main() {
     // panel ease here, weight by weight, so Solid to Gas never passes through Liquid.
     const t = drivesForm ? this.triggerNow : 1;
     const to = FORMS[s.form].map((e, i) => e * t + (i ? 0 : 1 - t));
-    this.formW = this.formW.map((v, i) => drivesForm ? to[i]! : v + (to[i]! - v) * Math.min(1, dt * 3));
+    // On a still there is no later tick to ease toward a newly selected form.
+    // Keep a transition already in progress where the viewer paused it.
+    const changed = this.lastForm !== s.form;
+    this.lastForm = drivesForm ? null : s.form;
+    this.formW = drivesForm || (changed && dt === 0) ? to :
+      this.formW.map((v, i) => v + (to[i]! - v) * Math.min(1, dt * 3));
     if (this.formW.every((v, i) => Math.abs(to[i]! - v) < 0.01)) this.formW = to; // arrive exactly: a sliver of Liquid would leave its surface on
     const [solid, liquid, gas] = this.formW as [number, number, number];
     const d = this.disperseNow;

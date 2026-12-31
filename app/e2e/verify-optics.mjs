@@ -317,6 +317,13 @@ try {
   await page.waitForTimeout(300);
   await checkCamera(paused);
   assert(still.equals(await frame()), 'Paused shot changed');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Still preview' }).waitFor();
+  await checkCamera(paused);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Resume motion' }).waitFor();
+  await checkCamera(paused);
+  assert(still.equals(await frame()), 'Changing motion preferences moved a paused shot');
   await drag();
   const orbited = await camera();
   assert.notDeepEqual(paused, orbited);

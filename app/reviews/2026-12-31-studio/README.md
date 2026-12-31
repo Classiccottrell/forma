@@ -51,6 +51,24 @@ The Softbox images in the fixed-camera series use its built-in fallback.
 The editor test below separately checks the actual high-dynamic-range
 lighting file.
 
+## Hold the water while editing
+
+![Water Study at two levels of Melt and Bent Light in glass and chrome](paused-edits.webp)
+
+I paused Water Study at 0.351 seconds with the 50 mm camera and edited
+Melt. At 72%, I switched Liquid to Gas and back, enabled reduced motion
+and then disabled it. The four images of the pool matched pixel for
+pixel in the 650 × 640 preview. Both shots of the ring keep the same
+camera. The editor controls are hidden in these crops.
+
+Previously, changing Melt could resume playback and turning on reduced
+motion could send the water shader to time zero. A new form could also
+wait for a transition that needed the clock to be running. The
+[editor check](../../e2e/verify-material-studies.mjs) compares the
+picture before and after these edits. It also tests the Scroll preview.
+The [camera check](../../e2e/verify-optics.mjs) holds a moving shot,
+switches the system preference twice, then drags the camera.
+
 ## When the light arrives late
 
 ![An editor waiting for Softbox and the first frame with the new lighting](lighting-load.webp)

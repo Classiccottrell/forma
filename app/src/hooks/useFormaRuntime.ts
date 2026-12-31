@@ -104,7 +104,7 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
       ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose,
       textureBaseUrl, environmentBaseUrl, presence: true,
       onAssetReady() {
-        if (!scheduler.isRunning && !formaScene.contextLost) formaScene.render();
+        if (scheduler.isManual && !formaScene.contextLost) formaScene.render();
       },
     });
     runtime.applyComposition(currentRef.current);
@@ -113,12 +113,17 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
 
     schedulerRef.current = scheduler;
     scheduler.addTask((frame) => {
-      runtime.update(frame.dt, frame.elapsed);
+      // Sample a held ripple or an explicit scroll preview even if the OS
+      // now requests stills. A newly opened reduced-motion scene stays at rest.
+      const sample = scheduler.isManual && frame.dt === 0 &&
+        (frame.elapsed > 0 || currentRef.current.matter?.motion === 'scroll');
+      runtime.update(frame.dt, frame.elapsed, sample);
       formaScene.render();
     });
 
     // The matter cursor reads the pointer over the viewport, in normalized device coordinates.
     const onPointerMove = (event: PointerEvent) => {
+      if (scheduler.isManual) return;
       const rect = el.getBoundingClientRect();
       runtime.setMatterPointer({ x: ((event.clientX - rect.left) / rect.width) * 2 - 1, y: -((event.clientY - rect.top) / rect.height) * 2 + 1 });
     };

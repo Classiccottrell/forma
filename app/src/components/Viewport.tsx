@@ -95,9 +95,9 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const fillRef = useRef(fill);
   fillRef.current = fill;
   const motionPausedRef = useRef(motionPaused);
-  motionPausedRef.current = motionPaused;
+  motionPausedRef.current = motionPaused || reducedMotion;
   useEffect(() => {
-    if (!scene || !scheduler || move === 'none' || reducedMotion) return;
+    if (!scene || !scheduler || move === 'none') return;
     const m = moveRef.current;
     const camera = scene.camera;
     const apply = (to: MoveOffset, step?: number) => {
@@ -140,7 +140,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       apply(AT_REST);
       userData.formaAtRest = previous;
     };
-  }, [scene, scheduler, move, reducedMotion, cameraRevision]);
+  }, [scene, scheduler, move, cameraRevision]);
 
   // Guides cover the visible area, so they follow the panel as it opens and closes.
   useEffect(() => {

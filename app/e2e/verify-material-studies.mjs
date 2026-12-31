@@ -36,6 +36,56 @@ try {
   assert.equal(await melt.inputValue(), '0.84');
   console.log('Water Study reopens at the saved melt position after refresh.');
 
+  // Make the owner of Pause unambiguous. Changing the composition used to
+  // start the scheduler again, even after a person had frozen the scene.
+  const pause = page.getByTestId('pause-motion');
+  const view = page.locator('#preview-context');
+  const preview = () => page.screenshot({ clip: { x: 40, y: 145, width: 460, height: 360 } }).then(bytes => bytes.toString('base64'));
+  async function still() {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await pause.textContent(), 'Resume motion');
+    const frame = await preview();
+    await page.waitForTimeout(220);
+    assert(frame === await preview(), 'The paused scene kept changing');
+    return frame;
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  const pool = await still();
+  await melt.fill('0.12');
+  const drop = await still();
+  const movement = await difference(pool, drop);
+  assert(movement.brighter + movement.darker > 1000, 'Paused Melt did not repaint the water');
+  await view.selectOption('landing');
+  await still();
+  await view.selectOption('object');
+  const held = await still();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Still preview' }).waitFor();
+  assert(held === await preview(), 'The ripple jumped when reduced motion was enabled');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'Resume motion' }).waitFor();
+  assert(held === await still(), 'The ripple moved when reduced motion was disabled');
+  console.log('Pause holds across a visible melt edit, preview modes and system motion changes.');
+
+  await open('matter');
+  const choose = (group, name) => page.getByRole('radiogroup', { name: group, exact: true })
+    .getByRole('radio', { name, exact: true }).click();
+  await choose('Form', 'Gas');
+  const gas = await still();
+  const changed = await difference(held, gas);
+  assert(changed.brighter + changed.darker > 1000, 'Paused Gas retained the liquid form');
+  await choose('Form', 'Liquid');
+  assert(held === await still(), 'Switching back to Liquid lost the held water');
+  await choose('Motion', 'Scroll');
+  const scroll = page.getByRole('slider', { name: 'Scroll preview' });
+  await scroll.fill('0.5');
+  const middle = await still();
+  await scroll.fill('1');
+  const end = await still();
+  assert(middle !== end, 'A paused scroll preview did not react to input');
+  console.log('A paused form change and scroll edit repaint without advancing the loop.');
+
   await studies.selectOption('optical-glass');
   async function open(section) {
     const header = page.getByTestId('section-header-' + section);
@@ -48,6 +98,9 @@ try {
     assert.equal(await target.getAttribute('aria-selected'), 'true');
   }
   await pick('material', 'Chrome');
+  await still();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Still preview' }).waitFor();
   // Let the request finish after the old 750 ms refresh window. With
   // reduced motion there is no frame loop to hide a missed render.
   let release;
@@ -58,7 +111,6 @@ try {
   await pick('environment', 'Softbox');
   await started;
   await page.waitForTimeout(1100);
-  const preview = () => page.screenshot({ clip: { x: 40, y: 145, width: 460, height: 360 } }).then(bytes => bytes.toString('base64'));
   const fallback = await preview();
   const served = page.waitForResponse(hdr);
   release();

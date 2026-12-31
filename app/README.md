@@ -47,6 +47,12 @@ camera, switch between Studio and Softbox and try the sequence again
 with motion paused. The active lighting file should repaint the still
 as soon as it arrives.
 
+Choose **Pause motion** to [hold a frame while editing](reviews/2026-12-31-studio/README.md#hold-the-water-while-editing).
+Try changing Melt, choosing Gas and returning to Liquid. The same ripples
+should return. With **Motion → Scroll**, move **Scroll preview** to see
+a different point in the transition. **Resume motion** continues from
+the held time. **Replay motion** starts at the beginning.
+
 **Surprise me** changes the composition and camera together. **Undo** and
 **Redo** restore both in a single step.
 

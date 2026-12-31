@@ -164,11 +164,11 @@ export class FormaRuntime {
   }
 
   /** Per-frame work before each render: matter (motion, Form easing, cursor trail) and
-   * the contact shadow. Seconds. Only an explicit viewer request to
-   * play a composed scene opts its Matter loop into motion. */
-  update(dt: number, elapsed: number, requestedMotion = false): void {
+   * the contact shadow. Seconds. A composed scene can opt in to motion on
+   * explicit Play. A paused editor can sample the same pose with zero dt. */
+  update(dt: number, elapsed: number, useMotionPose = false): void {
     if (this.disposed) return;
-    this.matter.update(dt, elapsed, requestedMotion);
+    this.matter.update(dt, elapsed, useMotionPose);
     this.updatePresence(dt);
     for (const effect of this.effectsSlot.handle ?? []) effect.updateFrame?.(dt, elapsed);
     this.mesh.visible = !this.matter.active || this.matter.meshVisible;
@@ -220,8 +220,8 @@ export class FormaRuntime {
 
   /** Scroll progress through the host element (0 entering the viewport, 1 leaving), for
    * the 'scroll' trigger. */
-  setMatterScroll(progress: number): void {
-    this.matter.setScroll(progress);
+  setMatterScroll(progress: number, immediate = false): void {
+    this.matter.setScroll(progress, immediate);
   }
 
   replayMatter(): void {

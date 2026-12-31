@@ -184,6 +184,43 @@ describe('matter layer', () => {
     matter: { liquidAmount: number; uniforms: { uForm: { value: THREE.Vector4 } } };
   }).matter;
 
+  it('shows a new form immediately on a held frame and preserves a paused transition', () => {
+    const runtime = matterRuntime();
+    try {
+      runtime.applyComposition(composition('sphere', low({ form: 'liquid' })));
+      runtime.update(0.1, 2);
+      runtime.applyComposition(composition('sphere', low({ form: 'gas' })));
+      runtime.update(0, 2);
+      expect(runtime.matterState?.form).toBe('gas');
+      expect(formOf(runtime).liquidAmount).toBe(0);
+
+      runtime.applyComposition(composition('sphere', low({ form: 'liquid' })));
+      runtime.update(0.1, 2.1);
+      const partway = formOf(runtime).liquidAmount;
+      expect(partway).toBeGreaterThan(0);
+      expect(partway).toBeLessThan(1);
+      runtime.update(0, 2.1);
+      expect(formOf(runtime).liquidAmount).toBe(partway);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('samples a scroll edit without waiting for another frame', () => {
+    const runtime = matterRuntime();
+    try {
+      runtime.applyComposition(composition('sphere', low({ motion: 'scroll' })));
+      runtime.setMatterScroll(0.5, true);
+      runtime.update(0, 2);
+      expect(runtime.matterState?.disperse).toBe(1);
+      runtime.setMatterScroll(1, true);
+      runtime.update(0, 2);
+      expect(runtime.matterState?.disperse).toBe(0);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('goes from Solid to Gas and back without passing through Liquid', () => {
     const runtime = matterRuntime();
     runtime.applyComposition(composition('sphere', low({ form: 'solid' })));
