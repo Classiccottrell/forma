@@ -1,10 +1,28 @@
 # Forma production roadmap from a React Bits research sample
 
-Proposed 2026-11-26; reconciled 2026-12-05. This extends the V2 Matter plan in `BRIEF.md`; it does not
-replace the owner's visual acceptance gate or the decision to keep the shape
-catalog at 30. Each numbered item is a reviewable delivery, with its own
-before/after images and focused browser checks. Review the open implementation
-PRs against these items before starting overlapping work.
+Proposed 2026-11-26. Reviewed 2026-12-31. This extends the V2 Matter
+plan in `BRIEF.md`. The current catalog includes the 30 original
+shapes and four Optics sculptures. Each delivery includes visual
+evidence and focused browser checks for the owner’s review.
+Earlier milestones describe the catalog and renderer at that time.
+
+## Studio review · 2026-12-31
+
+[Compare the same camera under both sets of lights](app/reviews/2026-12-31-studio/README.md) ·
+[Watch the full melt](app/reviews/2026-12-31-studio/water-study.webp) ·
+[See the transparent edges over two backgrounds](app/reviews/2026-12-31-studio/lineage-0.webp)
+
+This pass covers the Studio lighting, glass and water, liquid contact,
+and camera choices in items 1–4 below. The [renderer change](https://github.com/Classiccottrell/cc-webgl/pull/9)
+keeps ripples on the surface during an orbit. The editor and paused
+embeds repaint when the active lighting or texture arrives. Switching
+back to Studio while Softbox is loading discards the late result.
+
+For the library check, all 34 shapes have transparent liquid captures at
+16%, 52% and 93% melt. See [the first 18](app/reviews/2026-12-31-studio/liquid-shapes-1.webp)
+and [the other 16](app/reviews/2026-12-31-studio/liquid-shapes-2.webp).
+This measures how the silhouettes survive at low density. The art review,
+device playback and post-deployment checks follow owner approval.
 
 ## Shared scene review · 2026-12-31
 
@@ -14,8 +32,10 @@ Move across the rings to draw a trail. Pause with Space, resize the page
 and resume. A host can pause, resume or dispose of the player through
 the composed element. The other two scenes keep their own cursor modes.
 
-This review covers the shared release item below. Material art direction,
-visual acceptance on hardware and a release date remain separate decisions.
+I ran the same 36 browser checks twice, once with the new [Linefield
+files](https://github.com/Classiccottrell/linefield/pull/47) and once with the
+currently published files. Both runs passed. Verify the live downloads
+again before the Forma release. The portfolio follows both.
 
 ## Material release plan · 2026-12-09
 

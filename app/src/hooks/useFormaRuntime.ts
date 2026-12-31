@@ -98,12 +98,19 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
     setRendererUnavailable(false);
     const textureBaseUrl = new URL('textures/', document.baseURI).href;
     const environmentBaseUrl = new URL('environments/', document.baseURI).href;
-    const runtime = new FormaRuntime({ scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer, ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose, textureBaseUrl, environmentBaseUrl, presence: true });
+    const scheduler = new FrameScheduler();
+    const runtime = new FormaRuntime({
+      scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer,
+      ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose,
+      textureBaseUrl, environmentBaseUrl, presence: true,
+      onAssetReady() {
+        if (!scheduler.isRunning && !formaScene.contextLost) formaScene.render();
+      },
+    });
     runtime.applyComposition(currentRef.current);
     runtimeRef.current = runtime;
     setScene(formaScene);
 
-    const scheduler = new FrameScheduler();
     schedulerRef.current = scheduler;
     scheduler.addTask((frame) => {
       runtime.update(frame.dt, frame.elapsed);

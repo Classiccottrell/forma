@@ -4,6 +4,7 @@ import {
   sampleMatter, seededRandom, createMatterUniforms, createMatterMaterial, FluidPass,
   MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit, type MatterUniforms,
 } from 'cc-webgl/matter';
+import { DEFAULT_SUBJECT_RADIUS as FRAMED_RADIUS } from '../scene/framing.js';
 import type { MatterSettings } from '../types.js';
 
 /** Each Form as weights (Solid, Liquid, Gas). Matter eases between these, not along the
@@ -12,8 +13,6 @@ const FORMS = { solid: [1, 0, 0], liquid: [0, 1, 0], gas: [0, 0, 1] } as const;
 const DENSITY = { low: 25_000, medium: 60_000, high: 120_000 } as const;
 /** Gas draws this many times the chosen count, at a finer size. */
 const GAS_EXTRA = 1.6;
-/** World radius the runtime frames every shape to (see FormaRuntime.frameShape). */
-const FRAMED_RADIUS = 1.2;
 /** Liquid pools on this height in the shape's unit space; above the bottom of the view. */
 const FLOOR = -1.1;
 /** Seconds a Wake mark takes to heal. */
@@ -386,6 +385,8 @@ void main() {
   get liquidAmount(): number {
     return this.settings ? this.formW[1]! : 0;
   }
+
+  get liquidDisperse(): number { return this.uniforms.uDisperse.value; }
 
   get poolFloor(): number { return FLOOR * FRAMED_RADIUS; }
 

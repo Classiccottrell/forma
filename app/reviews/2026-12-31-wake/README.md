@@ -105,6 +105,10 @@ preset by itself keeps the existing one. At widths of 320, 390, 768 and
 1360 px all 18 images fit in two columns. The camera button is 44 px
 tall and keyboard accessible.
 
+**Open a study** also offers **Use 50 mm shot** beside Melt. The camera
+places the standing form higher, leaving room for the water to fall.
+[Compare the Studio studies and shadows](../2026-12-31-studio/README.md).
+
 ## Implementation and checks
 
 The object and drawing are the two participants in the shared page

@@ -9,6 +9,7 @@ import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, 
 import { slotKey, changedHotKeys } from './diff.js';
 import { ensureGeometryUVs } from './uv.js';
 import { MatterLayer, type FlowSampler } from './MatterLayer.js';
+import { DEFAULT_SUBJECT_RADIUS } from '../scene/framing.js';
 import { createReflectionMap, createReflectionCube } from '../scene/reflections.js';
 import { ContactShadow, SHADOW_CASTER_LAYER, type ContactShadowSettings } from '../scene/ContactShadow.js';
 import { AtmosphereLayer, environmentTint } from '../scene/AtmosphereLayer.js';
@@ -63,6 +64,9 @@ export interface FormaRuntimeOptions {
    * Off by default (embeds, tests and exports stay still); skipped under reduced motion. */
   presence?: boolean;
   environmentLoader?: Pick<HDRLoader, 'load'>;
+  /** The active HDR or texture finished loading. A stopped player can now
+   * redraw once, without restarting its clock. */
+  onAssetReady?: () => void;
 }
 
 /** Orchestrates the five slots (shape/material/texture/environment/effects) + the single
@@ -80,6 +84,7 @@ export class FormaRuntime {
   private readonly disposeExternal?: () => void;
   private readonly textureBaseUrl?: string;
   private readonly environmentBaseUrl?: string;
+  private readonly onAssetReady?: () => void;
   private readonly environmentLoader: Pick<HDRLoader, 'load'>;
   private readonly textureLoader: TexturePackLoader;
   private textureLoadGeneration = 0;
@@ -122,6 +127,7 @@ export class FormaRuntime {
     this.textureLoader = opts.textureLoader ?? { loadTexturePack } as TexturePackLoader;
     this.environmentBaseUrl = opts.environmentBaseUrl;
     this.presenceOn = !!opts.presence && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.onAssetReady = opts.onAssetReady;
     this.environmentLoader = opts.environmentLoader ?? new HDRLoader();
     this.mesh = new THREE.Mesh();
     // THREE.Mesh's no-arg ctor defaults to a fresh BufferGeometry + MeshBasicMaterial.
@@ -167,7 +173,7 @@ export class FormaRuntime {
     for (const effect of this.effectsSlot.handle ?? []) effect.updateFrame?.(dt, elapsed);
     this.mesh.visible = !this.matter.active || this.matter.meshVisible;
     this.shadow.setFade(this.matter.surfaceAmount);
-    this.shadow.setLiquid(this.matter.liquidAmount, this.matter.state?.disperse ?? 0, this.matter.poolFloor);
+    this.shadow.setLiquid(this.matter.liquidAmount, this.matter.liquidDisperse, this.matter.poolFloor);
     this.shadow.render(this.renderer, this.scene);
     this.atmosphere.update(elapsed, this.renderer, this.camera, this.matter.gasAmount);
   }
@@ -373,7 +379,7 @@ export class FormaRuntime {
     this.mesh.geometry.computeBoundingSphere();
     const sphere = this.mesh.geometry.boundingSphere;
     if (!sphere || sphere.radius <= 0) return;
-    const scale = 1.2 / sphere.radius;
+    const scale = DEFAULT_SUBJECT_RADIUS / sphere.radius;
     this.frameScaleValue = scale;
     this.frameOffset.copy(sphere.center).multiplyScalar(-scale);
     this.mesh.position.copy(this.frameOffset);
@@ -411,10 +417,14 @@ export class FormaRuntime {
     // matte to paint. Materials without these properties keep the default clear liquid.
     const metal = typeof physical.metalness === 'number' ? physical.metalness : 0;
     const transmission = typeof physical.transmission === 'number' ? physical.transmission : 0;
+    const clear = metal > 0.5 ? 0 : transmission;
+    this.shadow.setLiquidTransmission(clear);
     this.matter.setLiquidLook({
       metal,
-      opacity: metal > 0.5 ? 1 : 1 - transmission,
-      roughness: typeof physical.roughness === 'number' ? physical.roughness : 0.2,
+      opacity: 1 - clear,
+      // Soften the high-frequency panel reflections on the fluid normals.
+      // The solid glass keeps its original polished finish.
+      roughness: Math.max(physical.roughness ?? 0.2, 0.18 * clear),
     });
     const color = (material as THREE.Material & { color?: THREE.Color }).color;
     this.matter.setColor(color instanceof THREE.Color ? color : new THREE.Color(0xffffff), materialRegistry.get(materialId)?.particleColors);
@@ -445,6 +455,7 @@ export class FormaRuntime {
           }
           this.loadedTexturePack = pack;
           this.applyTexture(this.mesh.material as THREE.Material);
+          this.onAssetReady?.();
         })
         .catch(() => { /* procedural fallback remains active */ });
     }
@@ -551,6 +562,7 @@ export class FormaRuntime {
       this.scene.environmentIntensity = Number(live.environmentStrength ?? 1);
       this.scene.environmentRotation.y = THREE.MathUtils.degToRad(Number(live.environmentRotation ?? 0));
       this.syncLiquidEnvironment();
+      this.onAssetReady?.();
     }, undefined, () => { /* existing lights remain the fallback */ });
   }
 

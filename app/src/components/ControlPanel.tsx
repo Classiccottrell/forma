@@ -354,7 +354,7 @@ function AtmosphereControls({ value, onChange }: { value: AtmosphereSettings | u
 }
 
 /** Placement in the visible area: centre, thirds, and the two golden points. */
-const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3, 0.5], ['right', 'Right third', 2 / 3, 0.5], ['low', 'Lower third', 0.5, 2 / 3], ['gl', 'Golden left', 0.382, 0.5], ['gr', 'Golden right', 0.618, 0.5]] as const;
+const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3, 0.5], ['right', 'Right third', 2 / 3, 0.5], ['high', 'Upper third', 0.5, 1 / 3], ['low', 'Lower third', 0.5, 2 / 3], ['gl', 'Golden left', 0.382, 0.5], ['gr', 'Golden right', 0.618, 0.5]] as const;
 const FILLS = [['0.65', 'Close'], ['0.5', 'Medium'], ['0.25', 'Wide']] as const;
 const ANGLES = [['2', 'Eye level'], ['-6', 'Low'], ['30', 'High']] as const;
 const MOVES = [['none', 'Still'], ['drift', 'Drift'], ['push', 'Push in'], ['arc', 'Arc'], ['rise', 'Rise']] as const;

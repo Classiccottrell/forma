@@ -109,16 +109,30 @@ describe('environment lighting reflects the composition', () => {
       .mockReturnValue({ texture: new THREE.Texture(), dispose() {} } as never);
     const cubeFromHdr = vi.spyOn(THREE.WebGLCubeRenderTarget.prototype, 'fromEquirectangularTexture').mockReturnThis();
     const pmremDispose = vi.spyOn(THREE.PMREMGenerator.prototype, 'dispose').mockImplementation(() => {});
+    const onAssetReady = vi.fn();
     const runtime = new FormaRuntime({
       scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: {} as THREE.WebGLRenderer,
-      environmentBaseUrl: 'https://assets.test/', environmentLoader: loader,
+      environmentBaseUrl: 'https://assets.test/', environmentLoader: loader, onAssetReady,
     });
     runtime.applyComposition(composition('softbox', { environmentStrength: 1 }));
     runtime.applyComposition(composition('softbox', { environmentStrength: 0.25 }));
     finishLoad(new THREE.Texture());
     expect(cubeFromHdr).toHaveBeenCalledTimes(1);
     expect(runtime.scene.environmentIntensity).toBe(0.25);
+    expect(onAssetReady).toHaveBeenCalledTimes(1);
+
+    // A late lighting file cannot change a different environment or
+    // repaint a disposed editor.
+    runtime.applyComposition(composition('studio'));
+    runtime.applyComposition(composition('softbox'));
+    runtime.applyComposition(composition('studio'));
+    finishLoad(new THREE.Texture());
+    expect(onAssetReady).toHaveBeenCalledTimes(1);
+    runtime.applyComposition(composition('softbox'));
     runtime.dispose();
+    finishLoad(new THREE.Texture());
+    expect(onAssetReady).toHaveBeenCalledTimes(1);
+    expect(cubeFromHdr).toHaveBeenCalledTimes(1);
     cubeFromHdr.mockRestore();
     fromEquirectangular.mockRestore();
     pmremDispose.mockRestore();

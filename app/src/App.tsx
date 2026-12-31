@@ -71,6 +71,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 640);
   const [cinematic, setCinematic] = useState(initialCinematic);
   const [offered, setOffered] = useState(linked?.offered);
+  const studyPicker = useRef<HTMLSelectElement>(null);
   const [presentation, setPresentation] = useState(() => shared ? presentationFromView(shared.view, DEFAULT_PRESENTATION) : linked?.view ?? DEFAULT_PRESENTATION);
   const closeShot = current.materialId === 'optics' && presentation.fill > 0.65;
   const [cameraRevision, resetOrbit] = useReducer((n: number) => n + 1, 0);
@@ -86,16 +87,13 @@ export default function App() {
     if (motionPaused || reducedMotion) {
       scheduler.stop();
       if (scene && runtime && (reducedMotion || cinematic || current.materialId === 'optics')) {
-        // Stopping before the first animation frame can leave the WebGL buffer
-        // empty. Render a fixed-time still now, then once more after async
-        // environment assets have had a chance to resolve.
+        // Paint the still immediately. onAssetReady repaints after an
+        // asynchronous environment or texture finishes loading.
         runtime.update(0, 0);
         scene.render();
-        const refresh = window.setTimeout(() => { runtime.update(0, 0); scene.render(); }, 750);
-        return () => window.clearTimeout(refresh);
       }
     } else scheduler.start();
-  }, [scheduler, motionPaused, reducedMotion, scene, runtime, current, previewMode]);
+  }, [scheduler, motionPaused, reducedMotion, scene, runtime, current, previewMode, cinematic]);
 
   // Browsing shots also works as a stills viewer. Ordinary edits retain their usual playback.
   useEffect(() => {
@@ -248,7 +246,7 @@ export default function App() {
 
   function acceptShot() {
     if (!offered?.shot) return;
-    const base = offered.tags?.includes('optics') ? undefined : presentation;
+    const base = offered.tags?.includes('optics') ? undefined : { ...presentation, zoom: 1 };
     applyTracked({}, { view: shotView(offered.shot, base) });
   }
 
@@ -377,7 +375,7 @@ export default function App() {
 
       <main className={previewMode === 'object' ? 'viewport-region' : 'viewport-region context-preview'} aria-label="Preview">
         <div className="context-toolbar" aria-label="Preview context">
-          <select aria-label="Open a material study" value="" onChange={(event) => {
+          <select ref={studyPicker} aria-label="Open a material study" value="" onChange={(event) => {
             const study = studies.find((p) => p.id === event.target.value);
             if (study) selectPreset(study);
           }}>
@@ -398,7 +396,12 @@ export default function App() {
           </select>
           {previewMode === 'object' && current.matter?.form === 'liquid' &&
             <label className="melt-scrub">Melt <input type="range" min="0" max="1" step="0.01" aria-label="Melt position"
-              value={current.matter.disperse} onChange={(e) => applyTracked({ matter: { ...current.matter!, motion: 'manual', disperse: Number(e.target.value) } })} /></label>}
+              value={current.matter.disperse} onChange={(e) => applyTracked({ matter: { ...current.matter!, motion: 'manual', disperse: Number(e.target.value) } }, { offered })} /></label>}
+          {previewMode === 'object' && offered?.shot &&
+            <button type="button" className="btn use-shot" title={`Frame ${offered.name} with its suggested camera`}
+              onClick={() => { acceptShot(); studyPicker.current?.focus(); }}>
+              Use {offered.shot.lensMm} mm shot
+            </button>}
           {previewMode !== 'object' && <details className="context-copy-editor">
             <summary>Edit sample copy</summary>
             <div className="context-copy-fields">

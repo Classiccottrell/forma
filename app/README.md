@@ -34,8 +34,18 @@ Open `/editor#cinematic=torus` to start with a particular shape. Replace `torus`
 with any registered shape ID. Original sculpture links open their own camera poses
 at `/editor#preset=optics-knot`, `/editor#preset=optics-wave`,
 `/editor#preset=optics-iris` and `/editor#preset=optics-orbit`. Choosing a preset
-through **Open a study** or **Presets** keeps your camera. Choose **Use its shot**
-inside **Presets** to accept the suggested view. Share edits through **Export**.
+through **Open a study** or **Presets** keeps your camera. Accept the
+suggested view with the lens button on the canvas or **Use its shot** in
+Presets. Share edits through **Export**.
+
+[Compare the Studio lighting, water and glass](reviews/2026-12-31-studio/README.md).
+Open `/editor#preset=water-study` and choose **Use 50 mm shot**. Scrub
+**Melt** to follow the rim, then toggle **Camera → Floor shadow**.
+In Bent Light (`#preset=optical-glass`) and Silver Knot
+(`#preset=silver-knot`), use the suggested 85 mm views. Move the
+camera, switch between Studio and Softbox and try the sequence again
+with motion paused. The active lighting file should repaint the still
+as soon as it arrives.
 
 **Surprise me** changes the composition and camera together. **Undo** and
 **Redo** restore both in a single step.
@@ -148,6 +158,14 @@ For browser checks, serve the production app with
 `npm run preview -- --host 127.0.0.1 --port 5183 --strictPort`, then run
 `node e2e/verify-home.mjs`, `node e2e/verify-m3.mjs` and
 `node e2e/verify-optics.mjs` from `app/`.
+To test the material studies, run
+`FORMA_DEV_ORIGIN=http://127.0.0.1:5183 node e2e/verify-material-studies.mjs`.
+It delays Softbox until the editor is still, then checks the preview,
+PNG transparency, reflections, shadows and phone controls. The offline
+test `node e2e/verify-liquid.mjs` uses the browser bundle directly.
+Set `FORMA_LIQUID_FRAMES` to save the images at three melt positions.
+You can limit that test to selected shapes by passing their IDs.
+
 Run `node e2e/verify-composed.mjs` after building. It serves `dist/` on a
 temporary port and exercises real preview and download buttons, offline
 playback, reduced motion and teardown. Set `FORMA_BASE=/forma/` for an
@@ -159,7 +177,8 @@ directory containing `funnel.html`.
 Each has its own size limit, and all three together must fit within 975,000
 JavaScript bytes and 270,000 summed gzip bytes. New chunks need their own budget.
 
-Production builds use Terser and compact whitespace in static Three.js shaders.
+Production builds use Terser, compact whitespace in static Three.js shaders and
+strip full-line comments from marked Matter shader strings.
 After a Three.js upgrade, check the production preview for contact shadows,
 Matter transitions and Optics shading. These features match shader text at runtime.
 

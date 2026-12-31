@@ -161,9 +161,16 @@ function compactShader(source: string): string {
 
 function compactShaders(): Plugin {
   return {
-    name: 'forma:compact-three-shaders',
+    name: 'forma:compact-shaders',
     apply: 'build',
     transform(code, id) {
+      // The pinned matter modules contain long notes in their shader
+      // literals. Omit standalone prose in the app build while keeping
+      // shader line numbers, inline comments and directives intact.
+      if (/\/dist\/matter\/(?:glsl|materials|FluidPass)\.js$/.test(id)) {
+        return code.replace(/\/\*\s*glsl\s*\*\/\s*`[^`]*`/g,
+          chunk => chunk.replace(/^[ \t]*\/\/ [^\r\n]*$/gm, ''));
+      }
       if (!/\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:shaders|postprocessing)\/[^/]+)\.js$/.test(id)) return;
       // Three ships shader chunks as string constants and complete shaders as static templates.
       if (id.includes('/three/build/')) {

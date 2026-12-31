@@ -10,13 +10,24 @@ const browser = await chromium.launch({
 
 try {
   const page = await browser.newPage({ viewport: { width: 900, height: 640 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(75_000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  const device = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  });
+  assert.match(device, /swiftshader/i);
   await page.goto(origin + '/editor');
   await page.locator('.viewport-host canvas').waitFor();
   const studies = page.getByLabel('Open a material study');
   const melt = page.getByRole('slider', { name: 'Melt position' });
   await studies.selectOption('water-study');
+  const shotShortcut = page.getByRole('button', { name: 'Use 50 mm shot' });
+  await shotShortcut.press('Enter');
+  await shotShortcut.waitFor({ state: 'hidden' });
+  assert(await studies.evaluate(el => el === document.activeElement));
   await melt.fill('0.84');
   await page.waitForFunction(() => window.history.state?.formaScene?.length > 0 &&
     JSON.parse(atob(window.history.state.formaScene.slice(7).replace(/-/g, '+').replace(/_/g, '/'))).c.matter?.disperse === 0.84);
@@ -26,32 +37,95 @@ try {
   console.log('Water Study reopens at the saved melt position after refresh.');
 
   await studies.selectOption('optical-glass');
-  async function pick(section, name) {
+  async function open(section) {
     const header = page.getByTestId('section-header-' + section);
     if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
+  }
+  async function pick(section, name) {
+    await open(section);
     const target = page.getByRole('option', { name: new RegExp('^' + name + ',') });
     await target.click();
     assert.equal(await target.getAttribute('aria-selected'), 'true');
   }
   await pick('material', 'Chrome');
+  // Let the request finish after the old 750 ms refresh window. With
+  // reduced motion there is no frame loop to hide a missed render.
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const hdr = '**/studio-small-01.hdr';
+  await page.route(hdr, async route => { await pending; await route.continue(); }, { times: 1 });
+  const started = page.waitForRequest(hdr);
   await pick('environment', 'Softbox');
+  await started;
+  await page.waitForTimeout(1100);
+  const preview = () => page.screenshot({ clip: { x: 40, y: 145, width: 460, height: 360 } }).then(bytes => bytes.toString('base64'));
+  const fallback = await preview();
+  const served = page.waitForResponse(hdr);
+  release();
+  const response = await served;
+  assert(response.ok());
+  await response.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const lit = await difference(fallback, await preview());
+  assert(lit.brighter + lit.darker > 1000, 'Late HDR did not update the paused frame. ' + JSON.stringify(lit));
+  console.log('Softbox repaints on arrival while paused.', lit);
   await pick('material', 'Glass');
   await pick('environment', 'Studio');
   console.log('Chrome, Softbox, Glass and Studio can be selected in sequence.');
 
-  const exportPanel = page.getByTestId('section-header-export');
-  if (await exportPanel.getAttribute('aria-expanded') !== 'true') await exportPanel.click();
+  await open('export');
   await page.getByTestId('export-width').fill('400');
   await page.getByTestId('export-height').fill('300');
   await page.getByRole('radio', { name: '1×' }).click();
-  for (const id of ['optical-glass', 'water-study']) {
-    await studies.selectOption(id);
-    if (id === 'water-study') await melt.fill('0.72');
+  async function capture(transparent) {
+    await open('export');
+    await page.getByLabel('Transparent background').setChecked(transparent);
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByTestId('export-png-btn').click(),
     ]);
-    const bytes = await readFile(await download.path());
+    return (await readFile(await download.path())).toString('base64');
+  }
+
+  // Compare real exports so a selected menu entry alone cannot pass
+  // for a rendered Studio reflection or a visible shadow.
+  async function difference(first, second) {
+    return page.evaluate(async ([a, b]) => {
+      async function pixels(encoded) {
+        const blob = await (await fetch('data:image/png;base64,' + encoded)).blob();
+        const image = await createImageBitmap(blob);
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        image.close();
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      }
+      const [u, v] = await Promise.all([pixels(a), pixels(b)]);
+      let darker = 0, brighter = 0;
+      for (let i = 0; i < u.length; i += 4) {
+        const change = (v[i] - u[i]) * 0.2126 + (v[i + 1] - u[i + 1]) * 0.7152 + (v[i + 2] - u[i + 2]) * 0.0722;
+        if (change > 8) darker++;
+        if (change < -8) brighter++;
+      }
+      return { darker, brighter };
+    }, [first, second]);
+  }
+  const glass = await capture(false);
+  await pick('material', 'Chrome');
+  const metal = await capture(false);
+  const finish = await difference(glass, metal);
+  assert(finish.brighter > 1000 && finish.darker > 500, JSON.stringify(finish));
+  await pick('environment', 'Softbox');
+  await pick('environment', 'Studio');
+  const back = await difference(metal, await capture(false));
+  assert.deepEqual(back, { darker: 0, brighter: 0 });
+  console.log('Chrome returns to the same Studio highlights after Softbox.', finish);
+  for (const id of ['optical-glass', 'water-study']) {
+    await studies.selectOption(id);
+    if (id === 'water-study') await melt.fill('0.72');
+    const encoded = await capture(true);
     const coverage = await page.evaluate(async (encoded) => {
       const png = await (await fetch('data:image/png;base64,' + encoded)).blob();
       const bitmap = await createImageBitmap(png);
@@ -71,16 +145,27 @@ try {
       }
       const corners = [0, width - 1, width * (height - 1), width * height - 1].map(i => rgba[4 * i + 3]);
       return { width, height, visible, translucent, corners };
-    }, bytes.toString('base64'));
+    }, encoded);
     assert.deepEqual([coverage.width, coverage.height], [400, 300]);
     assert.deepEqual(coverage.corners, [0, 0, 0, 0]);
     assert(coverage.visible > 250 && coverage.translucent > 20, JSON.stringify(coverage));
     console.log(id, coverage);
   }
+  const shadow = await capture(false);
+  const floor = page.getByLabel('Floor shadow');
+  await open('camera');
+  assert(await floor.isChecked());
+  await floor.uncheck();
+  const effect = await difference(shadow, await capture(false));
+  assert(effect.darker > 2000, 'Most of the shadow is hidden under the pool. ' + JSON.stringify(effect));
+  await open('camera');
+  await floor.check();
+  assert.deepEqual(await difference(shadow, await capture(false)), { darker: 0, brighter: 0 });
+  console.log('The Water Study shadow is visible and returns after switching it off.', effect);
+
   // A fixed-height image cropped the water before the card was selected.
   // Keep all 18 captures intact, including in a narrow, scrolled panel.
-  const presets = page.getByTestId('section-header-presets');
-  if (await presets.getAttribute('aria-expanded') !== 'true') await presets.click();
+  await open('presets');
   const grid = page.getByTestId('preset-gallery');
   for (const [width, height] of [[900, 640], [320, 662]]) {
     await page.setViewportSize({ width, height });
@@ -98,10 +183,12 @@ try {
   await page.getByTestId('preset-water-study').click();
   const useShot = page.getByTestId('shot-offer').getByRole('button', { name: 'Use its shot' });
   await useShot.waitFor();
-  assert(await useShot.evaluate(el => {
+  // Hit-test the button before any action that scrolls it into view.
+  await page.waitForFunction(el => {
     const r = el.getBoundingClientRect();
-    return r.height >= 44 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-  }), 'The proposed camera needs to be usable without scrolling past every preset');
+    return r.top >= 56 && r.bottom <= innerHeight && r.height >= 44 &&
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }, await useShot.elementHandle(), { timeout: 12_000 });
   await useShot.press('Enter');
   await page.getByTestId('panel-toggle').click();
   await melt.waitFor();

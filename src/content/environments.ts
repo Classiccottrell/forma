@@ -100,19 +100,20 @@ function studioSweep(): THREE.DataTexture {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const u = x / width, v = y / height;
-      const pool = Math.exp(-3 * ((u - 0.54) ** 2 + (v - 0.36) ** 2));
-      const offset = u - 0.48 - (v - 0.5) * 0.34;
-      const falloff = Math.exp(-(((v - 0.46) / 0.38) ** 4));
-      const flag = Math.exp(-((offset / 0.021) ** 4))
-        + 0.72 * Math.exp(-(((offset + 0.051) / 0.0065) ** 4))
-        + 0.52 * Math.exp(-(((offset + 0.071) / 0.004) ** 4));
-      const feather = Math.exp(-(((offset - 0.04) / 0.07) ** 2));
-      const sweep = 54 + 98 * pool + 32 * Math.exp(-((v - 0.35) ** 2) / 0.028)
-        - 58 * flag * falloff + 16 * feather;
+      const pool = Math.exp(-3.5 * ((u - 0.58) ** 2 + (v - 0.36) ** 2));
+      const ground = Math.exp(-((v - 0.29) ** 2) / 0.036);
+      const offset = u - 0.472 - (v - 0.5) * 0.35;
+      const falloff = Math.exp(-(((v - 0.48) / 0.36) ** 4));
+      const flag = Math.exp(-((offset / 0.016) ** 4))
+        + 0.45 * Math.exp(-(((offset + 0.048) / 0.006) ** 4));
+      const feather = Math.exp(-(((offset - 0.07) / 0.11) ** 2));
+      const sweep = 48 + 112 * pool + 47 * ground - 60 * flag * falloff + 23 * feather;
+      // A neutral floor with a cooler return at the top of the sweep.
+      const cool = Math.min(1, 0.45 + v * 0.6);
       const i = 4 * (y * width + x);
-      pixels[i] = sweep * 0.95;
-      pixels[i + 1] = sweep;
-      pixels[i + 2] = sweep * 1.055;
+      pixels[i] = sweep * (1.025 - 0.095 * cool);
+      pixels[i + 1] = sweep * (1.01 - 0.014 * cool);
+      pixels[i + 2] = sweep * (0.982 + 0.105 * cool);
       pixels[i + 3] = 255;
     }
   }
@@ -133,6 +134,7 @@ const studio = defineEnvironment({
   update: updateLighting,
   create(params, ctx) {
     const sweep = studioSweep();
+    sweep.userData.studioSweep = true;
     ctx.registry.track(sweep);
     ctx.scene.background = sweep;
     const ambient = new THREE.AmbientLight(0xffffff, 0.5);

@@ -226,6 +226,9 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
       presence: hasOpticsMotion(composition),
       textureBaseUrl: base ? new URL('textures/', base).href : undefined,
       environmentBaseUrl: base ? new URL('environments/', base).href : undefined,
+      onAssetReady() {
+        if (frozen() && formaScene && !formaScene.contextLost) formaScene.render();
+      },
     });
     runtime.applyComposition(replaceRetiredShape(composition));
     if (turnable) {

@@ -79,8 +79,8 @@ const BUILT_IN_PRESET_SPECS: PresetSpec[] = [
   ...OPTICS_SCULPTURES,
   {
     id: 'optical-glass', name: 'Bent Light', tags: ['glass', 'studio'],
-    spec: { shapeId: 'torus', materialId: 'glass', materialOverrides: { color: '#dcf9f7', transmission: 1 }, environmentId: 'studio' },
-    shot: { lensMm: 85, azimuth: 25, elevation: 4, anchor: { x: 0.618, y: 0.5 }, fill: 0.5, move: 'drift' },
+    spec: { shapeId: 'torus', materialId: 'glass', materialOverrides: { color: '#f8ffff', transmission: 1, thickness: 2.8 }, environmentId: 'studio' },
+    shot: { lensMm: 85, azimuth: -27, elevation: 8, anchor: { x: 0.5, y: 0.5 }, fill: 0.54, move: 'drift' },
   },
   {
     id: 'silver-knot', name: 'Silver Knot', tags: ['metal', 'studio'],
@@ -89,9 +89,9 @@ const BUILT_IN_PRESET_SPECS: PresetSpec[] = [
   },
   {
     id: 'water-study', name: 'Water Study', tags: ['water', 'liquid'],
-    spec: { shapeId: 'soft-blob', materialId: 'glass', materialOverrides: { color: '#e6f8f9', transmission: 1 },
+    spec: { shapeId: 'soft-blob', materialId: 'glass', materialOverrides: { color: '#f9fefe', transmission: 1 },
       environmentId: 'studio', matter: { form: 'liquid', disperse: 0.62, motion: 'loop', drive: 'disperse', cursor: 'off' } },
-    shot: { lensMm: 50, azimuth: 0, elevation: 10, anchor: { x: 0.5, y: 0.5 }, fill: 0.45, move: 'none' },
+    shot: { lensMm: 50, azimuth: 0, elevation: 14, anchor: { x: 0.5, y: 1 / 3 }, fill: 0.46, move: 'none' },
   },
   {
     // The editor's opening scene (see app defaultComposition), kept as a preset so it is
