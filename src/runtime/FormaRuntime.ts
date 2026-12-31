@@ -158,10 +158,11 @@ export class FormaRuntime {
   }
 
   /** Per-frame work before each render: matter (motion, Form easing, cursor trail) and
-   * the contact shadow. Seconds. */
-  update(dt: number, elapsed: number): void {
+   * the contact shadow. Seconds. Only an explicit viewer request to
+   * play a composed scene opts its Matter loop into motion. */
+  update(dt: number, elapsed: number, requestedMotion = false): void {
     if (this.disposed) return;
-    this.matter.update(dt, elapsed);
+    this.matter.update(dt, elapsed, requestedMotion);
     this.updatePresence(dt);
     for (const effect of this.effectsSlot.handle ?? []) effect.updateFrame?.(dt, elapsed);
     this.mesh.visible = !this.matter.active || this.matter.meshVisible;

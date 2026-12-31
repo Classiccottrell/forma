@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   FormaRuntime, serializeComposition, deserializeComposition, parseMatterSettings, MATTER_DEFAULTS, parseAtmosphereSettings, ATMOSPHERE_DEFAULTS,
@@ -133,6 +133,35 @@ describe('matter layer', () => {
     settle(1);
     expect(runtime.matterTrigger).toBeLessThan(0.01);
     runtime.dispose();
+  });
+
+  it('starts and stops a mounted loop when the motion preference changes', () => {
+    const preference = { matches: true };
+    vi.stubGlobal('matchMedia', () => preference);
+    const runtime = matterRuntime();
+    try {
+      runtime.applyComposition(composition('sphere', low({ motion: 'loop', cursor: 'wake' })));
+      const advance = (requestedMotion = false) => {
+        for (let i = 0; i < 50; i++) runtime.update(0.1, i * 0.1, requestedMotion);
+      };
+      advance();
+      expect(runtime.matterState?.disperse).toBe(0);
+      preference.matches = false;
+      advance();
+      expect(runtime.matterState?.disperse).toBeGreaterThan(0.9);
+      preference.matches = true;
+      runtime.update(0.1, 5);
+      expect(runtime.matterState?.disperse).toBe(0);
+      // An explicit Play continues from the held time, even if the OS
+      // still requests reduced motion. Subsequent ordinary ticks respect it.
+      runtime.update(0.1, 5.1, true);
+      expect(runtime.matterState?.disperse).toBeGreaterThan(0.9);
+      runtime.update(0.1, 5.2);
+      expect(runtime.matterState?.disperse).toBe(0);
+    } finally {
+      runtime.dispose();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('drives the form itself when drive is "form": a solid melts toward the chosen form', () => {

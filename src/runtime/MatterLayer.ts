@@ -69,7 +69,7 @@ export class MatterLayer {
   private pointerActive = false;
   private readonly screenCentre = new THREE.Vector3();
   private readonly trail: { x: number; y: number; born: number }[] = [];
-  private readonly reducedMotion: boolean;
+  private readonly motionPreference = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private readonly size = new THREE.Vector2();
   private flow: MatterFlow | null = null;
   private flowFn: FlowSampler | null = null;
@@ -102,7 +102,6 @@ export class MatterLayer {
     } else {
       this.fluid = null;
     }
-    this.reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   get active(): boolean {
@@ -273,7 +272,7 @@ void main() {
   }
 
   /** Per frame, before rendering. `dt` and `elapsed` in seconds. */
-  update(dt: number, elapsed: number): void {
+  update(dt: number, elapsed: number, requestedMotion = false): void {
     this.elapsed = elapsed;
     const s = this.settings;
     if (!s || !this.source) return;
@@ -283,7 +282,10 @@ void main() {
     // The trigger, 0..1: a 9 s breathe, the pointer's distance from the object's centre on
     // screen (not the canvas centre: framing can shift it clear of a panel), the pointer
     // being over the canvas at all, or scroll progress. Reduced motion holds it at rest.
-    const triggered = s.motion !== 'manual' && !this.reducedMotion;
+    // Read the live value. A scene opened under reduced motion can
+    // resume on this same runtime without rebuilding the particle system.
+    const reducedMotion = this.motionPreference?.matches && !requestedMotion;
+    const triggered = s.motion !== 'manual' && !reducedMotion;
     if (!triggered) {
       this.triggerNow = 0;
     } else if (s.motion === 'loop') {
@@ -320,7 +322,7 @@ void main() {
     u.uPixelRatio.value = this.renderer.getPixelRatio();
     u.uAspect.value = this.size.x / Math.max(this.size.y, 1);
     this.renderer.getDrawingBufferSize(this.crack.uBuf.value);
-    u.uTime.value = this.reducedMotion ? 0 : elapsed;
+    u.uTime.value = reducedMotion ? 0 : elapsed;
     u.uForm.value.set(solid, liquid, gas, 1);
     // Gas should still read as the chosen object through the middle of a
     // transition. The particle shader's outward spread is strong enough that
@@ -329,8 +331,8 @@ void main() {
     // page-current state and the fully dispersed end state stay unchanged.
     u.uDisperse.value = d * (1 - gas) + d * d * gas;
     u.uPointer.value.copy(this.pointer);
-    u.uPush.value += ((this.pointerActive && !this.reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
-    const cursor = this.reducedMotion ? 'off' : s.cursor;
+    u.uPush.value += ((this.pointerActive && !reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
+    const cursor = reducedMotion ? 'off' : s.cursor;
     u.uMode.value = MatterCursor[cursor];
     this.crack.uHoleMode.value = cursor === 'off' ? 0 : MatterCursor[cursor] + 1;
     for (let i = 0; i < WAKE_TRAIL_LENGTH; i++) {
@@ -340,7 +342,7 @@ void main() {
     }
 
     // The page's flow, eased in and out so it never snaps.
-    const wantFlow = this.flowFn && !this.reducedMotion ? this.flowGain : 0;
+    const wantFlow = this.flowFn && !reducedMotion ? this.flowGain : 0;
     u.uFlowGain.value += (wantFlow - u.uFlowGain.value) * Math.min(1, dt * 2);
     if (u.uFlowGain.value < 1e-3 && wantFlow === 0) u.uFlowGain.value = 0;
     if (this.flowFn && wantFlow > 0) {

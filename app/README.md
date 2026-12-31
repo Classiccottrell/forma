@@ -18,7 +18,9 @@ npm run dev           # Vite dev server, printed localhost URL
 
 Routes: `/` (homepage) and `/editor` (the editor, its own chunk). The homepage hero plays
 one of the composed scenes (a different one each visit), which the build writes to
-`scenes/<id>.html`.
+`scenes/<id>.html`. Under reduced motion a poster appears first. **Run the
+live scene** starts the drawing and the object. **Stop animation** brings
+back the poster. The pointer trail stays off while reduced motion is on.
 
 **Cinematic.** Open `/editor` for the usual Chrome Soft Blob.
 Choose **Cinematic** beside **Open a study** to apply a finish and camera to the
@@ -42,22 +44,43 @@ The four Optics sculptures sway gently in the editor, hosted embeds and standalo
 HTML. Reduced motion keeps them still and allows dragging. PNG exports capture
 the resting pose from the chosen camera angle.
 
-**Changing the homepage's linefield backgrounds.**
-- *Improve a background:* change the piece in linefield. Forma's build takes each scene's
-  background from linefield's live downloads, so the next deploy carries it. Deploys run
-  on every push and daily; run the deploy workflow by hand for an immediate update.
-- *Swap, add or remove a scene:* edit `composedScenes()` in
-  `src/content/composedScenes.ts` (which piece, its settings, the object). The scene pages,
-  the hero rotation and the scene cards all follow. A new piece also needs an entry in
-  `LINEFIELD_PIECES` (where the object sits in it).
-- *Fallbacks:* `linefield/` holds copies used only when a piece can't be fetched (offline,
-  or removed or broken upstream; the build says so). `npm run linefield:refresh` updates
-  them. `FORMA_LINEFIELD=vendored` builds from the copies alone.
-- *Stills:* the posters and the three-states images live in `public/home/`; run
-  `node scripts/capture-home-stills.mjs` with the dev server up after changing a scene.
+## Pair a drawing with a Forma object
 
-**Preset previews.** The editor's preset cards use real scene captures in
-`public/presets/`. After changing `src/content/presets.ts` or its rendering, build
+Open **Export → On a linefield background**. Pick Flow Field, Grain Field
+or Funnel, then choose **Preview** or **Download HTML**. These buttons use
+the object in the editor. Turn on Matter and choose the Wake cursor to draw
+a trail that follows the field. Press Space in the resulting page to pause
+or resume the object and drawing together. In Export, Tab moves between
+option groups and the arrow keys change the choice within a group.
+
+The three rows under **Try a finished scene** each have their own preview
+and download. They use the object, motion and camera in that scene and
+leave the editor alone. [See the desktop and phone review](reviews/2026-12-31-wake/README.md).
+
+- The homepage and finished scenes share `composedScenes()` in
+  [the library](../src/content/composedScenes.ts). Add a new entry to
+  `LINEFIELD_PIECES` for each participating drawing. This describes where
+  to place the object and how strongly the field carries its particles.
+- The build uses Linefield's published HTML downloads. It checks that
+  the file is a drawing with a shared current and falls back to the copy
+  in `app/linefield/` if it can't use the published file. Refresh those
+  copies with `npm run linefield:refresh`. Use `FORMA_LINEFIELD=vendored`
+  to build with the checked-in copies alone.
+- Export tries the published drawing first. After four seconds, or if the
+  response is unusable, it tries the background packaged with the site
+  and identifies that copy in the status message. Downloaded files include
+  the drawing and the player. Scenes with external HDR lighting or texture
+  packs can still request those assets and use their built-in fallback
+  when offline.
+- The posters and three-states images live in `public/home/`. Run
+  `node scripts/capture-home-stills.mjs` with the dev server up after
+  changing a scene. Pass `--scene=into-the-well` for just that poster.
+  Scene posters use the reduced motion frame at rest.
+
+**Preset previews.** The editor uses 480 × 300 scene captures from
+`public/presets/` and keeps each full frame visible. The cards show a
+preset's suggested camera, with a closer shot for Holographic Gas
+before its grains spread. After changing `src/content/presets.ts` or its rendering, build
 the library, run the app dev server on port 5183, then run
 `npm run presets:capture` in `app/`. This captures each preset with headless Chrome
 on SwiftShader and writes `/tmp/forma-preset-sheet.png` for visual review.
@@ -125,8 +148,12 @@ For browser checks, serve the production app with
 `npm run preview -- --host 127.0.0.1 --port 5183 --strictPort`, then run
 `node e2e/verify-home.mjs`, `node e2e/verify-m3.mjs` and
 `node e2e/verify-optics.mjs` from `app/`.
-`node e2e/verify-composed.mjs` also exercises a downloaded composition from disk;
-it needs the sibling `linefield/downloads` checkout described in that script.
+Run `node e2e/verify-composed.mjs` after building. It serves `dist/` on a
+temporary port and exercises real preview and download buttons, offline
+playback, reduced motion and teardown. Set `FORMA_BASE=/forma/` for an
+app built with that base. The fixture uses `app/linefield/` by default.
+To test another published bake, set `LINEFIELD_DOWNLOADS_DIR` to the
+directory containing `funnel.html`.
 
 `check:bundle` measures the built homepage, editor and context snapshot chunks.
 Each has its own size limit, and all three together must fit within 975,000

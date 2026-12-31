@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
+import type { ComposedScene } from 'forma/content';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -30,7 +31,7 @@ function hostEmbedBundle(): Plugin {
   };
 }
 
-interface ScenePage { id: string; name: string; blurb: string; piece: string; html: string }
+interface ScenePage extends ComposedScene { pieceTitle: string; html: string }
 
 /** Where linefield publishes its baked pieces. The export menu reads the same place. */
 const LINEFIELD_DOWNLOADS = process.env.VITE_LINEFIELD_DOWNLOADS ?? 'https://classiccottrell.github.io/linefield/downloads/';
@@ -55,7 +56,9 @@ async function linefieldBake(piece: string, isBake: (html: string) => boolean): 
     }
   }
   if (!existsSync(vendored)) throw new Error(`[forma] no linefield bake for "${piece}": not published, and no app/linefield/${piece}.html`);
-  return { html: readFileSync(vendored, 'utf-8'), from: `app/linefield/${piece}.html` };
+  const html = readFileSync(vendored, 'utf-8');
+  if (!isBake(html)) throw new Error(`[forma] app/linefield/${piece}.html needs a baked page with the shared current`);
+  return { html, from: `app/linefield/${piece}.html` };
 }
 
 /** Builds the composed showcase scenes as real pages, `scenes/<id>.html`: a linefield
@@ -68,20 +71,27 @@ async function linefieldBake(piece: string, isBake: (html: string) => boolean): 
  * linefield (see `linefieldBake`). The scene pages link the hosted bundle next to them,
  * so the library build must exist, as for `hostEmbedBundle`.
  *
- * `virtual:forma-scenes` gives the homepage the scenes' names and blurbs without it
- * importing the library (and with it three.js). */
+ * `virtual:forma-scenes` shares a single set of scene data between the homepage
+ * and editor. The homepage never has to import Forma or three.js, and exporting
+ * the showcase does not rebuild the three recipes on every editor update. */
 function composedScenePages(): Plugin {
   const VIRTUAL = 'virtual:forma-scenes';
   let pages: Promise<ScenePage[]> | null = null;
+  // Serve the exact pages used by the showcase as a same-origin export
+  // fallback. Keep them out of the editor and homepage JavaScript.
+  const backgrounds = new Map<string, string>();
   const build = async (): Promise<ScenePage[]> => {
     const dist = (file: string) => import(/* @vite-ignore */ pathToFileURL(resolve(__dirname, '../dist', file)).href);
     const content = await dist('content/index.js');
-    const { composeScene, isLinefieldBake } = await dist('runtime/compose.js');
+    const { composeScene, isLinefieldBake, bakeJoinsCurrent } = await dist('runtime/compose.js');
     content.registerAllContent();
-    return Promise.all(content.composedScenes().map(async (scene: { id: string; name: string; blurb: string; piece: string; linefield: Record<string, unknown>; composition: unknown; view: unknown; flowGain: number }) => {
-      const bake = await linefieldBake(scene.piece, isLinefieldBake);
-      console.log(`[forma] scene ${scene.id}: ${scene.piece} from ${bake.from}`);
-      const html = composeScene(bake.html, scene.composition, {
+    await Promise.all(Object.keys(content.LINEFIELD_PIECES).map(async (slug) => {
+      const bake = await linefieldBake(slug, (html) => isLinefieldBake(html) && bakeJoinsCurrent(html));
+      console.log(`[forma] ${slug} from ${bake.from}`);
+      backgrounds.set(slug, bake.html);
+    }));
+    return content.composedScenes().map((scene: ComposedScene) => {
+      const html = composeScene(backgrounds.get(scene.piece)!, scene.composition, {
         libraryUrl: `../embed/forma.v${formaVersion}.js`,
         assetBase: '../',
         view: scene.view,
@@ -91,8 +101,8 @@ function composedScenePages(): Plugin {
       });
       // Without its own icon a scene page asks the site root for one, which 404s on a project site.
       const page = html.replace('</head>', '<link rel="icon" type="image/svg+xml" href="../favicon.svg">\n</head>');
-      return { id: scene.id, name: scene.name, blurb: scene.blurb, piece: content.LINEFIELD_PIECES[scene.piece].title, html: page };
-    }));
+      return { ...scene, pieceTitle: content.LINEFIELD_PIECES[scene.piece].title, html: page };
+    });
   };
   const get = () => (pages ??= build());
   return {
@@ -107,6 +117,14 @@ function composedScenePages(): Plugin {
     },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        const background = /\/linefield\/([a-z0-9-]+)\.html(\?.*)?$/.exec(req.url ?? '');
+        if (background) {
+          await get();
+          const html = backgrounds.get(background[1]!);
+          if (!html) return next();
+          res.setHeader('Content-Type', 'text/html');
+          return res.end(html);
+        }
         const match = /\/scenes\/([a-z0-9-]+)\.html(\?.*)?$/.exec(req.url ?? '');
         const page = match && (await get()).find((scene) => scene.id === match[1]);
         if (!page) return next();
@@ -116,6 +134,7 @@ function composedScenePages(): Plugin {
     },
     async generateBundle() {
       for (const page of await get()) this.emitFile({ type: 'asset', fileName: `scenes/${page.id}.html`, source: page.html });
+      for (const [slug, source] of backgrounds) this.emitFile({ type: 'asset', fileName: `linefield/${slug}.html`, source });
     },
   };
 }

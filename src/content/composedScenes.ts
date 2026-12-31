@@ -57,8 +57,16 @@ export function composedScenes(): ComposedScene[] {
       blurb: 'A stone rests in the mouth of Funnel. It cracks, crumbles, and the dust is drawn down the throat to the point where every ring meets.',
       piece: 'funnel',
       linefield: { scale: 0.95 },
-      composition: composition({ shapeId: 'diamond', materialId: 'ice', environmentId: 'studio', matter: { form: 'solid', motion: 'loop', cursor: 'wake', density: 'medium' } }),
-      view: { anchor: LINEFIELD_PIECES.funnel.anchor, fill: 0.22, spin: 10, elevation: 8 },
+      composition: composition({
+        shapeId: 'diamond',
+        shapeOverrides: { crownPercent: 0.208, pavilionPercent: 0.47, tablePercent: 0.45, girdlePercent: 0.035 },
+        materialId: 'optics',
+        materialOverrides: { color: '#044c42', shine: '#a1ffef', fire: '#77e3ff' },
+        environmentId: 'midnight',
+        matter: { form: 'solid', motion: 'loop', cursor: 'wake', density: 'medium' },
+      }),
+      // One quarter turn per nine-second loop brings the same cut back into view.
+      view: { anchor: LINEFIELD_PIECES.funnel.anchor, fill: 0.246, spin: 10, elevation: 13, azimuth: 30 },
       flowGain: 1.3,
     },
   ];

@@ -34,6 +34,8 @@ export interface CreateFormaSceneOptions {
   pixelRatio?: number;
   onContextLost?: () => void;
   onContextRestored?: () => void;
+  /** Redraw a paused scene after resizing the backing store clears the canvas. */
+  onResize?: () => void;
 }
 
 export interface FormaScene {
@@ -135,6 +137,7 @@ export function createFormaScene(opts: CreateFormaSceneOptions): FormaScene {
     renderer.setSize(w, h);
     composer.setSize(w, h);
     reframe();
+    opts.onResize?.();
   }
 
   function reframe(): void {

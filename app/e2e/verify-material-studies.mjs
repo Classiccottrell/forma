@@ -77,6 +77,35 @@ try {
     assert(coverage.visible > 250 && coverage.translucent > 20, JSON.stringify(coverage));
     console.log(id, coverage);
   }
+  // A fixed-height image cropped the water before the card was selected.
+  // Keep all 18 captures intact, including in a narrow, scrolled panel.
+  const presets = page.getByTestId('section-header-presets');
+  if (await presets.getAttribute('aria-expanded') !== 'true') await presets.click();
+  const grid = page.getByTestId('preset-gallery');
+  for (const [width, height] of [[900, 640], [320, 662]]) {
+    await page.setViewportSize({ width, height });
+    const photos = await grid.locator('img').evaluateAll(async images => {
+      await Promise.all(images.map(img => { img.loading = 'eager'; return img.decode(); }));
+      return images.filter(img => {
+        const box = img.getBoundingClientRect();
+        return getComputedStyle(img).objectFit === 'contain' && box.width > 100 &&
+          Math.abs(box.width / box.height - img.naturalWidth / img.naturalHeight) < 0.01;
+      }).length;
+    });
+    assert.equal(photos, 18, 'Every preset needs a complete preview at ' + width);
+    assert.equal(await grid.evaluate(el => el.scrollWidth - el.clientWidth), 0);
+  }
+  await page.getByTestId('preset-water-study').click();
+  const useShot = page.getByTestId('shot-offer').getByRole('button', { name: 'Use its shot' });
+  await useShot.waitFor();
+  assert(await useShot.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.height >= 44 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), 'The proposed camera needs to be usable without scrolling past every preset');
+  await useShot.press('Enter');
+  await page.getByTestId('panel-toggle').click();
+  await melt.waitFor();
+  console.log('All 18 previews fit and the camera is reachable from a Water Study card at 320 px.');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

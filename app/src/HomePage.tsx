@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { FormaEmbed } from 'forma';
 import { scenes } from 'virtual:forma-scenes';
 import { BASE_URL, EDITOR_PATH } from './base';
 import { useReducedMotion } from './hooks/useReducedMotion';
@@ -40,7 +41,11 @@ const WAYS_OUT = [
 export default function HomePage() {
   const reducedMotion = useReducedMotion();
   const [sceneId, setSceneId] = useState(openingScene);
-  const [live, setLive] = useState(!reducedMotion);
+  const [playback, setPlayback] = useState<'auto' | 'play' | 'stop'>('auto');
+  const live = playback === 'play' || (playback === 'auto' && !reducedMotion);
+  useEffect(() => {
+    if (reducedMotion) setPlayback(current => current === 'play' ? 'auto' : current);
+  }, [reducedMotion]);
   const [inView, setInView] = useState(true);
   const stageRef = useRef<HTMLDivElement>(null);
   const scene = scenes.find((s) => s.id === sceneId) ?? scenes[0]!;
@@ -75,12 +80,26 @@ export default function HomePage() {
             {live && inView && (
               <iframe
                 key={scene.id}
+                onLoad={event => {
+                  if (playback !== 'play' || !reducedMotion) return;
+                  const host = event.currentTarget.contentDocument?.querySelector<HTMLElement & { formaPlayer?: FormaEmbed }>('[data-forma-composed]');
+                  host?.formaPlayer?.resume({ userInitiated: true });
+                }}
                 className="hp-frame"
                 src={scenePage(scene.id)}
-                title={`${scene.name}, a live scene: a Forma object on linefield's ${scene.piece}`}
+                title={`${scene.name}, a live scene: a Forma object on linefield's ${scene.pieceTitle}`}
                 tabIndex={-1}
               />
             )}
+          </div>
+          <div className="hp-now">
+            <div>
+              <span>{live ? 'Now running' : 'Still frame'}</span>
+              <a href={scenePage(scene.id)}>{scene.name} <span aria-hidden="true">↗</span></a>
+            </div>
+            <button type="button" className="hp-button hp-button--quiet" onClick={() => setPlayback(live ? 'stop' : 'play')}>
+              {live ? 'Stop animation' : 'Run the live scene'}
+            </button>
           </div>
           <div className="hp-hero-copy">
             <p className="hp-eyebrow">Forma · a shape lab in the browser</p>
@@ -88,12 +107,8 @@ export default function HomePage() {
             <p className="hp-lede">They melt, scatter and pull themselves back together under the cursor. Pick a shape and a finish, then drop it into any page, alone or inside a field of lines.</p>
             <div className="hp-actions">
               <a className="hp-button" href={EDITOR_PATH}>Open the editor <span aria-hidden="true">→</span></a>
-              {!live && <button type="button" className="hp-button hp-button--quiet" onClick={() => setLive(true)}>Run the live scene</button>}
             </div>
           </div>
-          <p className="hp-now">
-            <span>Now running</span> {scene.name} <a href={scenePage(scene.id)}>Open it on its own <span aria-hidden="true">↗</span></a>
-          </p>
         </section>
 
         <section className="hp-section" id="scenes" aria-labelledby="hp-scenes-title">
@@ -104,9 +119,9 @@ export default function HomePage() {
           <ul className="hp-scenes">
             {scenes.map((s) => (
               <li key={s.id}>
-                <button type="button" className="hp-scene" aria-pressed={s.id === scene.id} onClick={() => { setSceneId(s.id); stageRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }); }}>
+                <button type="button" className="hp-scene" aria-pressed={s.id === scene.id} onClick={() => { setSceneId(s.id); stageRef.current?.parentElement?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }); }}>
                   <img src={still(`scene-${s.id}`)} alt="" width={1280} height={720} loading="lazy" />
-                  <span className="hp-scene-piece">On {s.piece}</span>
+                  <span className="hp-scene-piece">On {s.pieceTitle}</span>
                   <strong>{s.name}</strong>
                   <span className="hp-scene-blurb">{s.blurb}</span>
                   <span className="hp-scene-state">{s.id === scene.id ? 'Showing above' : 'Show this scene'}</span>

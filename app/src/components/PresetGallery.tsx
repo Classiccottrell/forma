@@ -11,7 +11,7 @@ export interface PresetGalleryProps {
  * composition swapped at once through the same `apply()` the rest of the app uses. */
 export function PresetGallery({ presets, onSelect }: PresetGalleryProps) {
   return (
-    <div className="picker-grid" data-testid="preset-gallery">
+    <div className="picker-grid preset-grid" data-testid="preset-gallery">
       {presets.map((p) => (
         (() => {
           const { shapeId, materialId, environmentId, effectIds } = p.composition;

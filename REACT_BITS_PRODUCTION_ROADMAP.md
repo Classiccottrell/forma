@@ -6,6 +6,17 @@ catalog at 30. Each numbered item is a reviewable delivery, with its own
 before/after images and focused browser checks. Review the open implementation
 PRs against these items before starting overlapping work.
 
+## Shared scene review · 2026-12-31
+
+[Watch Into the Well and inspect its export](app/reviews/2026-12-31-wake/README.md).
+The scene pairs a diamond with Linefield's published Funnel drawing.
+Move across the rings to draw a trail. Pause with Space, resize the page
+and resume. A host can pause, resume or dispose of the player through
+the composed element. The other two scenes keep their own cursor modes.
+
+This review covers the shared release item below. Material art direction,
+visual acceptance on hardware and a release date remain separate decisions.
+
 ## Material release plan · 2026-12-09
 
 **Product promise.** A designer can open a finished object study, change how its material catches light or moves, and place that same look on a page. The first review is one shape in one studio. With the labels hidden, you should be able to recognize polished metal, solid glass and a settling pool of water.

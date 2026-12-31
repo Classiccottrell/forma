@@ -1,0 +1,149 @@
+# Into the Well
+
+Open **Export → On a linefield background**. Select **Into the Well**
+under **Try a finished scene**. Sweep across the rings while the stone
+breaks up. The new end of the trail follows the pointer. As it fades,
+the older marks drift with the field.
+
+[Play the recorded pass](into-the-well.webp) · [Desktop](well.webp) ·
+[Phone](well-phone.webp) · [Narrow phone](well-small.webp)
+
+On the homepage, the heading used to cover the stone on tablets. The
+scene now has room to turn beside the copy. On phones the playback
+button stays by the artwork when the copy moves below it.
+
+[Compare the tablet views](tablet.webp) · [Phone homepage](home-phone.webp)
+
+![A cut green diamond in the mouth of Funnel, with a trail across the rings](well.webp)
+
+[Compare the two cuts at the start of the loop](cut.webp). The new stone
+has a higher crown and a smaller table. The Optics finish catches the
+highlight on the upper facets as the dark pavilion turns. A quarter
+turn takes nine seconds, the length of the break and return. The same
+cut appears on the homepage poster and in Export.
+
+The recording uses the downloaded HTML offline, with the browser clock
+advanced in 180 steps of 50 ms. The camera, particles, moving rings and
+trail all run in the page. The recording shows the timing of the scene.
+It cannot measure playback speed on another device.
+
+## Two ways to make the page
+
+- **A finished scene.** Select a row to preview it in a new tab, or its
+  download button to save the HTML. The scene includes its own camera,
+  background and cursor. Your work in the editor stays as it was.
+- **Your own edit.** Choose a shape and material, enable Matter and
+  choose the Wake cursor. In Export, pick a field and use the pair of
+  buttons directly under the field names. The drawing places your object
+  at its focal point. Start with Funnel and then compare the same stroke
+  in Flow Field. Use the left and right arrow keys to change the field,
+  embed height or PNG scale while that group has keyboard focus.
+
+![The editor with Ribbon Knot and three illustrated scenes in Export](export.webp)
+
+[Export on a phone](phone.webp)
+
+| Scene | Drawing | Cursor |
+| --- | --- | --- |
+| Riding the Current | Flow Field | Vortex |
+| Thinning into Dust | Grain Field | Attract |
+| Into the Well | Funnel | Wake |
+
+## What to try
+
+1. Download Into the Well, disconnect and open the file. The recorded
+   test loads the page from disk with networking disabled. Neither
+   layer makes an HTTP request. Into the Well and Riding the Current use
+   built-in lighting, so they omit the exporting server’s address.
+   Thinning into Dust keeps that address for its Softbox HDR. Edits that
+   use HDR lighting or texture packs can fall back to a built-in look
+   offline.
+2. Press Space. The trail clears and both layers hold their positions.
+   Change the window from landscape to portrait. The stone should stay
+   at the mouth of the funnel. Press Space again and move the pointer.
+3. Open the page with reduced motion enabled. Turn it off and watch
+   both the stone and the trail. The original bug left the stone still
+   while the trail came back. A deliberate pause survives a preference
+   change.
+4. Open the other two scenes and repeat the gesture. Check the way the
+   particles respond and that neither scene draws a Wake trail.
+5. With reduced motion on, visit the homepage. Select Into the Well and
+   choose **Run the live scene**. The stone should break up and the rings
+   should move. The trail stays off. Choose **Stop animation**. Turning
+   reduced motion off should leave the poster in place.
+
+A host can drive playback through the player on the composed element.
+
+```js
+const player = document.querySelector('[data-forma-composed]').formaPlayer
+await player.ready
+player.pause()
+player.resume()
+player.dispose()
+```
+
+If a visitor requests playback while reduced motion is on, the host can
+call `player.resume({ userInitiated: true })` from that action. A change
+to the system preference ends this override.
+
+Disposal releases the Forma object, the trail and their listeners. The
+Linefield drawing remains on the page.
+
+## What the presets show
+
+[Compare the cards](picker.webp) · [Water Study framing](camera.webp)
+
+The earlier thumbnail camera cut into the bottom of Water Study. The
+grid could trim more of the image to fit the card. The capture now uses
+the suggested camera, and each card shows all 480 × 300 pixels at their
+original proportions. Holographic Gas is the one closer view. At rest the
+grains are still together and the full shot leaves room for their flight.
+
+Pick Water Study in Presets. Its lens and position stay within reach as
+you browse. **Use its shot** adopts the suggested camera. Choosing a
+preset by itself keeps the existing one. At widths of 320, 390, 768 and
+1360 px all 18 images fit in two columns. The camera button is 44 px
+tall and keyboard accessible.
+
+## Implementation and checks
+
+The object and drawing are the two participants in the shared page
+current. Forma publishes one body and cursor. Linefield supplies the
+field and palette. A [passive trail](../../../src/bridge/current-wake.js)
+uses that cursor on the existing frame loop. It keeps up to 42 positions
+for 0.78 seconds, caps drift at 72 CSS pixels per second and limits the
+overlay to three million pixels. The canvas lets pointer events pass
+through. A paused page releases it.
+
+[Linefield #49](https://github.com/Classiccottrell/linefield/pull/49)
+uses the same renderer. [The bridge test](../../../tests/bridge.test.ts)
+pins its bytes separately from the existing current contract. The three
+checked-in backgrounds are the smaller standalone drawings from
+[Linefield #47 at 1fba62b](https://github.com/Classiccottrell/linefield/tree/1fba62bb9b5501ecaf8890364d09438a369e55b6/downloads).
+They keep the drawing scripts and starting values of the 31 December
+published versions. Each omits 66,719 bytes of editor code.
+
+| File | SHA-256 |
+| --- | --- |
+| [current-wake.js](../../../src/bridge/current-wake.js) | `6f33b8b841e9e01a5b3ba2c9fd87103dbf8d4286d42d16bb7c266f4983ca5a84` |
+| [Flow Field](../../linefield/flow-field.html) | `e404f36c70e98129b67ac0ba20862a45a85358a366fb28ce98629f04c0fcade7` |
+| [Funnel](../../linefield/funnel.html) | `0dd4a88c7f6b551f2124565b3aee826917b3dc9bf29c80b382be48a58a995bef` |
+| [Grain Field](../../linefield/grain-field.html) | `3aef57770b312c9340c8c05a45539aa3f409305299c13f8064098a0e235bb7ca` |
+
+Build the library and app following the [release checks](../../README.md#release-checks),
+then run `node e2e/verify-composed.mjs` from `app/`. It starts the
+production preview on an available port. The published drawing response
+is controlled to exercise current, older and unavailable versions.
+The browser opens previews and saves actual HTML files. The test compares
+paused composite frames, checks the moving object's dispersion and
+reads the trail pixels separately. It also opens all three hosted pages.
+
+I checked the homepage posters at nine widths from 320 to 1440 pixels.
+The contrast check hid only the letter fills and measured the backgrounds
+under 443 text rectangles across 27 stills. All cleared 4.5 to 1 for
+regular text or 3 to 1 for large type. This check covers the resting
+posters. The lines can move under the copy during playback.
+
+The browser checks use headless Chromium with SwiftShader and emulated
+phone dimensions. Review touch feel and sustained frame rate on hardware
+before a release. The preset manifest comes from a full 18-image capture.

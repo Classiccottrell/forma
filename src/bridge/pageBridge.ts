@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pageCurrent, type CurrentBody, type CurrentCursor, type CurrentPalette } from './current.js';
+import { createCurrentWake } from './current-wake.js';
 import type { FormaRuntime } from '../runtime/FormaRuntime.js';
 import type { MatterSettings } from '../types.js';
 import { DEFAULT_SUBJECT_RADIUS } from '../scene/framing.js';
@@ -17,13 +18,17 @@ export interface PageBridgeOptions {
   flowGain?: number;
   /** Take matter's colours from the page's palette. Default true. */
   followPalette?: boolean;
+  /** Allow Wake to draw over a composed page. Off for ordinary embeds. */
+  wake?: boolean;
 }
 
 export interface PageBridge {
   /** True while something else (linefield, say) shares the page's current. */
   readonly accompanied: boolean;
-  /** Call once per frame, before the runtime's update. */
-  step(): void;
+  /** Publish before the runtime updates. Supply elapsed seconds to advance Wake. */
+  step(seconds?: number): void;
+  /** Drop any visible marks immediately when the host stops its clock. */
+  resetWake(): void;
   dispose(): void;
 }
 
@@ -45,6 +50,11 @@ export function joinPageCurrent(options: PageBridgeOptions): PageBridge {
   const centre = new THREE.Vector3();
   const side = new THREE.Vector3();
   const scratch: [number, number] = [0, 0];
+  let trail: ReturnType<typeof createCurrentWake> | null = null;
+  const dropTrail = () => {
+    trail?.destroy();
+    trail = null;
+  };
   let engaged = false;
   let flowing = false;
   let palette: CurrentPalette | null = null;
@@ -59,6 +69,7 @@ export function joinPageCurrent(options: PageBridgeOptions): PageBridge {
   };
 
   const release = () => {
+    dropTrail();
     if (!engaged) return;
     engaged = false;
     flowing = false;
@@ -72,7 +83,8 @@ export function joinPageCurrent(options: PageBridgeOptions): PageBridge {
 
   return {
     get accompanied() { return me.accompanied; },
-    step() {
+    resetWake() { trail?.reset(); },
+    step(seconds) {
       if (!me.accompanied) { release(); return; }
       engaged = true;
       const r = el.getBoundingClientRect();
@@ -97,6 +109,15 @@ export function joinPageCurrent(options: PageBridgeOptions): PageBridge {
       cursor.strength = matter ? matter.strength : 1;
       cursor.reach = matter ? matter.radius * rect.height * 0.5 : 0;
       me.publish('cursor', cursor);
+
+      // A passive copy of Linefield's renderer reads the very same cursor.
+      // A still frame (mount or paused resize) only publishes geometry.
+      if (options.wake && cursor.mode === 'wake' && current.field) {
+        if (seconds !== undefined) {
+          trail ??= createCurrentWake({ host: el, current, cursor });
+          trail.step(seconds);
+        }
+      } else if (trail) dropTrail();
 
       // The page's pointer, in this element's normalized device coordinates.
       const p = current.pointer;
