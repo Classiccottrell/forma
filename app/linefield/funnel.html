@@ -267,6 +267,7 @@ const ANIM_DT_CLAMP_SECONDS = 0.1;
 function createLoop({ onFrame, speed = 1 }) {
   const preference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let paused = preference?.matches ?? false;
+  let held = false;
   let running = false;
   let lastTime = 0;
   let elapsed = 0;
@@ -313,7 +314,12 @@ function createLoop({ onFrame, speed = 1 }) {
     // An eager Pause (before the first callback) still needs a picture.
     if (!elapsed) queue();
   }
+  // A pause from a person or a parent page lasts until that owner plays.
+  // An OS preference change must never restart a held canvas.
+  function hold() { held = true; pause(); }
+  function resume() { held = false; play(); }
   function syncPreference() {
+    if (held) return;
     if (preference.matches) {
       pause();
       refresh();
@@ -325,8 +331,8 @@ function createLoop({ onFrame, speed = 1 }) {
   }
   function listen(method) {
     globalThis.document?.[method]('visibilitychange', visibility);
-    globalThis[method]?.('linefield:play', play);
-    globalThis[method]?.('linefield:pause', pause);
+    globalThis[method]?.('linefield:play', resume);
+    globalThis[method]?.('linefield:pause', hold);
     globalThis[method]?.('linefield:change', refresh);
     globalThis[method]?.('resize', refresh);
     preference?.[method]('change', syncPreference);

@@ -123,16 +123,17 @@ through. A paused page releases it.
 uses the same renderer. [The bridge test](../../../tests/bridge.test.ts)
 pins its bytes separately from the existing current contract. The three
 checked-in backgrounds are the smaller standalone drawings from
-[Linefield #47 at 1fba62b](https://github.com/Classiccottrell/linefield/tree/1fba62bb9b5501ecaf8890364d09438a369e55b6/downloads).
-They keep the drawing scripts and starting values of the 31 December
-published versions. Each omits 66,719 bytes of editor code.
+[Linefield #47 at 05112c9](https://github.com/Classiccottrell/linefield/tree/05112c9964adba32e104e66e08a4207270db97c3/downloads).
+They keep the published artwork and starting values. Each saves 66,449
+bytes and remembers an explicit pause across changes to the system
+motion preference.
 
 | File | SHA-256 |
 | --- | --- |
 | [current-wake.js](../../../src/bridge/current-wake.js) | `6f33b8b841e9e01a5b3ba2c9fd87103dbf8d4286d42d16bb7c266f4983ca5a84` |
-| [Flow Field](../../linefield/flow-field.html) | `e404f36c70e98129b67ac0ba20862a45a85358a366fb28ce98629f04c0fcade7` |
-| [Funnel](../../linefield/funnel.html) | `0dd4a88c7f6b551f2124565b3aee826917b3dc9bf29c80b382be48a58a995bef` |
-| [Grain Field](../../linefield/grain-field.html) | `3aef57770b312c9340c8c05a45539aa3f409305299c13f8064098a0e235bb7ca` |
+| [Flow Field](../../linefield/flow-field.html) | `f43c0e5d77e08ff352bba7982d4f4343b9d88eafdd3522d827ade3e8c023ad70` |
+| [Funnel](../../linefield/funnel.html) | `1c63415f866b8c3533aea64a8be7416b3e5ac8210dc385ac9cdb97cda7d17d67` |
+| [Grain Field](../../linefield/grain-field.html) | `8e9858f98e9082fb2813bfddcdcd463be1a78612431f3295f1e0697d2a5b14df` |
 
 Build the library and app following the [release checks](../../README.md#release-checks),
 then run `node e2e/verify-composed.mjs` from `app/`. It starts the
