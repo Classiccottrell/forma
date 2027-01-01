@@ -263,6 +263,10 @@ async function main() {
     await viewport.waitFor();
     const before = await viewport.evaluate(el => {
       const trace = window.orbitTouches = [];
+      window.orbitHandled = false;
+      window.addEventListener('touchmove', e => {
+        if (e.isTrusted && e.defaultPrevented) window.orbitHandled = true;
+      }, { passive: true });
       for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
         el.addEventListener(type, e => {
           if (e.pointerType === 'touch' && e.isTrusted) trace.push(e.type);
@@ -278,6 +282,9 @@ async function main() {
       await touch('touchStart', 150, 400);
       for (let i = 1; i <= 5; i++) await touch('touchMove', 150 + i * 22, 400 + i * 12);
       await touch('touchEnd');
+      // A pause before the lift, a mouse click or a second tap would
+      // hide the case where this tap stops a fling instead of opening.
+      await toggle.tap();
     } finally {
       await input.detach();
     }
@@ -293,6 +300,13 @@ async function main() {
       && !trace.includes('pointercancel') && !scrolled && Math.abs(Math.hypot(...before) - Math.hypot(...after)) < 0.01;
     record('mobile: one finger orbits without panning the page or changing distance', orbit,
       JSON.stringify({ before, after, trace, scrolled }));
+    const opened = await page.waitForFunction(() => {
+      const panel = document.querySelector('.control-panel:not(.collapsed)');
+      return panel && Math.abs(panel.getBoundingClientRect().left) < 0.5;
+    }, null, { timeout: 8000 }).then(() => true, () => false);
+    const claimed = await page.evaluate(() => window.orbitHandled);
+    record('mobile: the first tap after a fast orbit opens the panel', opened && claimed,
+      JSON.stringify({ opened, claimed }));
     await ctx.close();
   }
 

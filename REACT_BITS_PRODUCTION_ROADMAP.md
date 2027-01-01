@@ -12,6 +12,9 @@ Earlier milestones describe the catalog and renderer at that time.
 [Watch the full melt](app/reviews/2026-12-31-studio/water-study.webp) ·
 [See the transparent edges over two backgrounds](app/reviews/2026-12-31-studio/lineage-0.webp)
 
+On a phone, [turn the object and open the controls](app/reviews/2026-12-31-studio/README.md#after-an-orbit-on-a-phone)
+as soon as you lift your finger. One tap should open the panel.
+
 This pass covers the Studio lighting, glass and water, liquid contact,
 and camera choices in items 1–4 below. The [renderer change](https://github.com/Classiccottrell/cc-webgl/pull/9)
 keeps ripples on the surface during an orbit. The editor and paused

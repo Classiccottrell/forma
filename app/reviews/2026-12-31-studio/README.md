@@ -135,6 +135,16 @@ picture before and after these edits. It also tests the Scroll preview.
 The [camera check](../../e2e/verify-optics.mjs) holds a moving shot,
 switches the system preference twice, then drags the camera.
 
+## After an orbit on a phone
+
+Turn the object with a quick sweep, lift and tap the panel button.
+The first tap should open the controls. Previously the browser could
+use that tap to stop an inertial scroll even with the camera on a
+fixed canvas. The [mobile check](../../e2e/verify-m3.mjs) sends one
+finger across the canvas, checks the orbit distance and page position,
+then checks that the panel reaches the left edge after a single tap.
+The handler covers single-finger movement over the canvas only.
+
 ## When the light arrives late
 
 ![An editor waiting for Softbox and the first frame with the new lighting](lighting-load.webp)

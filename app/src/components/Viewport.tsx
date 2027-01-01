@@ -61,11 +61,19 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const moveRef = useRef({ t: 0, at: AT_REST, held: false });
   useEffect(() => {
     if (!scene) return;
-    const controls = new OrbitControls(scene.camera, scene.renderer.domElement);
+    const canvas = scene.renderer.domElement;
+    const controls = new OrbitControls(scene.camera, canvas);
+    // OrbitControls owns the canvas. A native fling on release can eat
+    // the first tap on the panel toggle, even on a stationary page.
+    const stopFling = (e: TouchEvent) => {
+      if (e.touches.length === 1 && e.cancelable) e.preventDefault();
+    };
+    canvas.addEventListener('touchmove', stopFling, { passive: false });
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controlsRef.current = controls;
     return () => {
+      canvas.removeEventListener('touchmove', stopFling);
       controls.dispose();
       controlsRef.current = null;
     };
