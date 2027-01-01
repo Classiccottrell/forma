@@ -1,6 +1,6 @@
 # Forma production roadmap from a React Bits research sample
 
-Proposed 2026-11-26. Reviewed 2026-12-31. This extends the V2 Matter
+Proposed 2026-11-26. Reviewed 2027-01-01. This extends the V2 Matter
 plan in `BRIEF.md`. The current catalog includes the 30 original
 shapes and four Optics sculptures. Each delivery includes visual
 evidence and focused browser checks for the owner’s review.
@@ -24,11 +24,53 @@ to draw an edit at the held time. [The browser test](app/e2e/verify-material-stu
 checks that the water changes on edit, stays still between edits and
 shows the arriving light before a resize.
 
+[Floor shadow checks](app/reviews/2026-12-31-studio/README.md#contact-on-dark-floors)
+cover glass, chrome and water in dark environments. Midnight and Courtyard
+keep a little light under the subject, even as the camera moves.
+All 14 environments remove their lights on exit. A directional lamp
+in Gradient Sky used to change the highlights in the next room.
+[Switching back](app/reviews/2026-12-31-studio/README.md#compare-finishes-without-losing-edits)
+now recalls the settings for each room and material during a comparison.
+For reduced motion the first Water Study still matches the Melt slider.
+[The room check](app/e2e/verify-rooms.mjs) switches Glass → Chrome → Glass
+in all 14 rooms. It compares both materials to a capture of the empty room
+and restores the shadow on all 42 views. [Thick glass](app/reviews/2026-12-31-studio/README.md#a-room-a-finish-and-a-return-visit)
+also picks up light passing through the far side of the object.
+[Thirteen original PNGs](app/reviews/2026-12-31-studio/frames/README.md)
+let a reviewer measure the lighting, glass and coils without running WebGL.
+
 For the library check, all 34 shapes have transparent liquid captures at
 16%, 52% and 93% melt. See [the first 18](app/reviews/2026-12-31-studio/liquid-shapes-1.webp)
 and [the other 16](app/reviews/2026-12-31-studio/liquid-shapes-2.webp).
 This measures how the silhouettes survive at low density. The art review,
 device playback and post-deployment checks follow owner approval.
+
+## Library and delivery review · 2027-01-01
+
+Items 5 and 6 now have [twenty views at the same camera](app/reviews/2026-12-31-studio/surfaces.webp),
+[the complete shape sheet](app/reviews/2026-12-31-studio/shapes.webp)
+and [the 42 material and matter views](app/reviews/2026-12-31-studio/matrix.webp).
+Glass and frosted glass use a visible window in Softbox. Dark metal
+picks up three panels in Midnight. A solid at rest no longer carries
+a layer of stray particles. [Five revised presets](app/reviews/2026-12-31-studio/presets.webp)
+show the new framing. All 18 previews were captured again.
+
+[Transparent glass](app/reviews/2026-12-31-studio/clear-glass.webp) now
+carries the room into the exported image. The centre stays translucent
+on dark and light pages. [Spring, Spiral and Knot](app/reviews/2026-12-31-studio/coils.webp)
+melt from the bottom and retain their gaps longer in Gas. Both checks
+use the original scene settings. [Eight saved scenes](app/reviews/2026-12-31-studio/saved-scenes.webp)
+reopen from their original links. The editor carries signed spin through
+sharing, reload and history. The [download checks](app/reviews/2026-12-31-wake/README.md#check-the-finish-offline)
+compare lighting and texture files on the original site, on another local
+site and with the network disabled. The [release checks](app/README.md#release-checks)
+include a touch drag with a screen-sized panel and a repeatable capture
+for each material sheet.
+
+Review the shapes at full size, try the three starters on a phone and
+desktop GPU, then repeat the switching and download checks after the
+Pages release. Touch emulation and software rendering cover input and
+appearance here. Sustained playback on hardware remains open.
 
 ## Shared scene review · 2026-12-31
 

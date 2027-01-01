@@ -47,6 +47,11 @@ camera, switch between Studio and Softbox and try the sequence again
 with motion paused. The active lighting file should repaint the still
 as soon as it arrives.
 
+While comparing finishes and environments, switch back to recover the
+settings you left. Try [changing Thickness in Bent Light](reviews/2026-12-31-studio/README.md#compare-finishes-without-losing-edits).
+Starting a different scene clears those alternatives. Undo restores
+them. A shared link or refresh restores only the active choices.
+
 Choose **Pause motion** to [hold a frame while editing](reviews/2026-12-31-studio/README.md#hold-the-water-while-editing).
 Try changing Melt, choosing Gas and returning to Liquid. The same ripples
 should return. With **Motion → Scroll**, move **Scroll preview** to see
@@ -173,18 +178,49 @@ It delays Softbox until the editor is still, then checks the preview,
 PNG transparency, reflections, shadows and phone controls. The offline
 test `node e2e/verify-liquid.mjs` uses the browser bundle directly.
 Set `FORMA_LIQUID_FRAMES` to save the images at three melt positions.
-You can limit that test to selected shapes by passing their IDs.
+You can limit the silhouette checks to selected shapes by passing their IDs.
+The test also toggles chrome and water shadows in four dark environments
+and checks which way the pixel brightness changes.
+
+Run `node e2e/verify-rooms.mjs` for the offline comparison in every room.
+It switches from Glass to Chrome and back, hides the subject to check
+the empty room, toggles the floor shadow and checks water at 72% Melt.
+Pass space-separated room IDs to check a subset. For example, run
+`FORMA_ROOM_FRAMES=/tmp/forma-rooms node e2e/verify-rooms.mjs studio paper-warm`
+to save the PNGs and measurements for two rooms.
+[Compare the lighting and try the measurements on saved frames](reviews/2026-12-31-studio/README.md#a-room-a-finish-and-a-return-visit).
+
+To check saved scenes and repeat the [surface comparisons](reviews/2026-12-31-studio/README.md#surface-finishes),
+keep the same preview server running. Use a separate output directory
+for each sheet. With no `FORMA_AUDIT_OUT`, the script creates a new
+temporary directory and prints the sheet location.
+
+```sh
+export FORMA_DEV_ORIGIN=http://127.0.0.1:5183
+node e2e/verify-saved-scenes.mjs
+node scripts/capture-shape-audit.mjs --finishes
+node scripts/capture-shape-audit.mjs --matrix
+node scripts/capture-shape-audit.mjs
+```
+
+These checks use headless Chromium with SwiftShader. The capture scripts
+check the served player against the current bundle. For a studio with
+a lighting file, they wait until the scene uses the decoded texture.
+The finish sheet compares the hosted result with a second page loaded
+from disk with the network disabled.
 
 Run `node e2e/verify-composed.mjs` after building. It serves `dist/` on a
 temporary port and exercises real preview and download buttons, offline
-playback, reduced motion and teardown. Set `FORMA_BASE=/forma/` for an
+playback, lighting and texture uploads, retry, reduced motion and teardown.
+It also opens a hosted scene on a second local site and compares its frame
+with the offline download. Set `FORMA_BASE=/forma/` for an
 app built with that base. The fixture uses `app/linefield/` by default.
 To test another published bake, set `LINEFIELD_DOWNLOADS_DIR` to the
 directory containing `funnel.html`.
 
-`check:bundle` measures the built homepage, editor and context snapshot chunks.
-Each has its own size limit, and all three together must fit within 975,000
-JavaScript bytes and 270,000 summed gzip bytes. New chunks need their own budget.
+`check:bundle` measures the homepage, editor and the optional context snapshot
+and HTML export chunks. Each has its own size limit. Together they must fit
+within 975,000 JavaScript bytes and 270,000 summed gzip bytes.
 
 Production builds use Terser, compact whitespace in static Three.js shaders and
 strip full-line comments from marked Matter shader strings.
@@ -313,5 +349,5 @@ floor shadows and undo/redo. See the [roadmap](../BRIEF.md) for remaining work.
 
 - SVG upload was dropped (2026-11-09); every shape is now covered by the
   library's automated leak-check and content-smoke tests.
-- The homepage, editor and context snapshot each have a bundle budget. See
+- The homepage, editor, snapshot and HTML export each have a size budget. See
   [Release checks](#release-checks) for the combined limit.

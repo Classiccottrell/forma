@@ -4,7 +4,7 @@ import {
   sampleMatter, seededRandom, createMatterUniforms, createMatterMaterial, FluidPass,
   MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit,
 } from 'cc-webgl/matter';
-import { GLASS_ON_ALPHA } from '../scene/reflections.js';
+import { GLASS_TRANSMISSION } from '../scene/reflections.js';
 import { DEFAULT_SUBJECT_RADIUS as FRAMED_RADIUS } from '../scene/framing.js';
 import type { MatterSettings } from '../types.js';
 
@@ -148,7 +148,7 @@ export class MatterLayer {
         .replace('#include <common>', '#include <common>\nvarying vec3 vMatterObj;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatterObj = position;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <transmission_fragment>', GLASS_ON_ALPHA)
+        .replace('#include <transmission_fragment>', GLASS_TRANSMISSION)
         .replace(/void main\(\)\s*\{/, `
 uniform float uBreak, uAspect, uPush, uStrength, uReachK, uRadiusInv; uniform int uHoleMode; uniform vec2 uBuf, uPointer;
 uniform vec3 uTrail[${WAKE_TRAIL_LENGTH}], uCenter; varying vec3 vMatterObj;

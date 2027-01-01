@@ -121,7 +121,7 @@ through. A paused page releases it.
 uses the same renderer. [The bridge test](../../../tests/bridge.test.ts)
 pins its bytes separately from the existing current contract. The three
 checked-in backgrounds are the smaller standalone drawings from
-[Linefield #47 at 05112c9](https://github.com/Classiccottrell/linefield/tree/05112c9964adba32e104e66e08a4207270db97c3/downloads).
+[Linefield #47 at 38391f8](https://github.com/Classiccottrell/linefield/tree/38391f832028a226fb60bb7f951ad696f24228ac/downloads).
 They keep the published artwork and starting values. Each saves 66,449
 bytes and remembers an explicit pause across changes to the system
 motion preference.
@@ -151,6 +151,17 @@ checks that the editor identifies it and retries the download. With
 network access disabled, it checks the embedded bytes against the source
 files and observes WebGL upload the lighting, normal and roughness maps.
 Brushed Metal keeps the colour of the material.
+
+[Compare five downloaded scenes with the hosted versions](portable-materials.webp).
+Each pair uses the same chrome sphere in a 584 × 380 frame, with the
+same view and reduced motion enabled. I opened each **Copy code**
+embed on both the app origin and a second local site, then used
+**Download HTML** with network access disabled during playback. All
+five sets of three canvases matched pixel for pixel. The browser test
+also compares the brushed metal version at 640 × 440. This covers four HDR files and Studio's generated
+reflection map. A reflective surface makes a missing light visible. The
+opening particles of Thinning into Dust looked the same without the HDR,
+so I also checked that file's bytes and the requests during playback.
 
 ## Homepage checks
 

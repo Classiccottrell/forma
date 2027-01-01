@@ -14,13 +14,15 @@ function buildReflectionWorld(
 ): { scene: THREE.Scene; disposables: { dispose(): void }[] } {
   const scene = new THREE.Scene();
   const disposables: { dispose(): void }[] = [];
-  // Flat bright backdrops need contrast in their reflection maps.
+  // A smooth colour gradient needs contrast in the reflected light.
+  // Keep its colour on the page and use a darker room behind the panels.
+  const theme = background instanceof THREE.Texture && background.userData.themeGradient;
   const bright = background instanceof THREE.Color && backdropLuminance > 0.75;
   {
     const skyMaterial = new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false });
     if (background instanceof THREE.Texture) skyMaterial.map = background;
     else skyMaterial.color.copy(background ?? new THREE.Color(0x3a3d48));
-    if (bright) skyMaterial.color.multiplyScalar(0.18);
+    if (bright || theme) skyMaterial.color.multiplyScalar(bright ? 0.18 : 0.32);
     const skyGeometry = new THREE.SphereGeometry(10, 48, 24);
     disposables.push(skyMaterial, skyGeometry);
     scene.add(new THREE.Mesh(skyGeometry, skyMaterial));
@@ -39,15 +41,15 @@ function buildReflectionWorld(
       scene.add(mesh);
     };
     const key = keyColor.clone().lerp(new THREE.Color(1, 1, 1), 0.5);
-    if (bright || (background instanceof THREE.Texture && background.userData.studioSweep)) {
+    if (bright || theme || (background instanceof THREE.Texture && background.userData.studioSweep)) {
       // A broad window, rim strip and low bounce. The dark cards either
       // side of the strip keep the edge of the glass visible against the
       // sweep and give the shallow pool a horizon to reflect.
       panel(key.multiply(new THREE.Color(6.1, 6, 5.85)), 3.72, 6, [-5, 3, 4]);
       panel(new THREE.Color(4.3, 4.9, 5.4), 1.05, 7, [6, 0, -4]);
       panel(new THREE.Color(0.035, 0.05, 0.064), 9, 1.5, [0.55, 0, -6]);
-      panel(new THREE.Color(4.1, 4.75, 5.1), 6, 0.85, [-0.8, 1.85, -6]);
-      panel(new THREE.Color(1.7, 1.72, 1.86), 5, 0.95, [0, -4, 4]);
+      panel(new THREE.Color(4.1, 4.75, 5.1), theme ? 3.9 : 6, 0.85, theme ? [-3.25, 0.7, -6] : [-0.8, 1.85, -6]);
+      panel(new THREE.Color(1.7, 1.72, 1.86), 5, 0.95, theme ? [2.6, -4, 2] : [0, -4, 4]);
       panel(new THREE.Color(0.04, 0.044, 0.052), 1.45, 6.8, [5, 0, 2.48]);
     } else {
       panel(key.multiplyScalar(2.4), 5, 3.5, [-5, 5, 5]);
@@ -126,31 +128,40 @@ export function createReflectionCube(
 }
 
 /**
- * Three fills empty space in its transmission buffer with half-alpha white.
- * On a transparent canvas that can wash the reflections out completely.
- * Keep the usual refraction wherever the ray hits an opaque background.
+ * Combine screen refraction with the light behind the object. Three
+ * projects a point one thickness into the glass onto the background.
+ * On a smooth gradient much of the face can end up the same colour.
+ * Estimate the outgoing direction with two symmetric bends through a
+ * round body. Let more of the room through at the rim, less through
+ * thin or frosted surfaces. A second window is visible even when it
+ * falls outside the screen.
  *
- * A PNG cannot sample the page it will sit on. Retain some scattered light
- * for rough and dyed glass. Estimate the emerging ray with two symmetric
- * bends through a round body. Blend from the straight ray for thin shapes.
- * Sample the same room as the surface, then give the rim and the strongest
- * reflections enough opacity to survive compositing over a light page.
+ * Empty space in the transmission buffer is half-alpha white. On a
+ * transparent canvas replace that contribution with scattered light.
+ * Keep enough opacity for the edges and glints to survive compositing.
  */
-export const GLASS_ON_ALPHA = `#include <transmission_fragment>
+export const GLASS_TRANSMISSION = `#include <transmission_fragment>
 #ifdef USE_TRANSMISSION
-if (transmitted.a < .999) {
+{
   vec3 light = vec3(.1 * material.roughness + .74 * (transmitted.a - .5));
   #ifdef ENVMAP_TYPE_CUBE_UV
   vec3 ray = refract(-v, n, 1. / material.ior);
   float bend = material.thickness / (material.thickness + .4);
   vec3 exitDir = normalize(mix(-v, reflect(v, ray), bend));
-  vec3 room = textureCubeUV(envMap, envMapRotation * exitDir, material.roughness).rgb;
-  light += min(vec3(.46), room * envMapIntensity * .13);
+  vec3 room = textureCubeUV(envMap, envMapRotation * exitDir, material.roughness).rgb * envMapIntensity;
+  light += min(vec3(.46), room * .13);
+  if (transmitted.a >= .999) {
+    vec3 tint = material.diffuseContribution * volumeAttenuation(material.thickness, material.attenuationColor, material.attenuationDistance);
+    float weight = (.86 - .66 * abs(dot(n, v))) * bend * (1. - material.roughness) * min(1., envMapIntensity);
+    totalDiffuse += (min(vec3(1.3), room * .63) * tint - transmitted.rgb) * weight * material.transmission;
+  }
   #endif
-  totalDiffuse -= (1. - light) * transmitted.rgb * material.transmission;
-  float coverage = 1. - (1. - material.transmissionAlpha) * (.23 + 1.24 * abs(dot(n, v)));
-  float glint = 1.1 * sqrt(max(0., max3(totalSpecular + totalDiffuse)));
-  material.transmissionAlpha = saturate(max(coverage, glint));
+  if (transmitted.a < .999) {
+    totalDiffuse -= (1. - light) * transmitted.rgb * material.transmission;
+    float coverage = 1. - (1. - material.transmissionAlpha) * (.23 + 1.24 * abs(dot(n, v)));
+    float glint = 1.1 * sqrt(max(0., max3(totalSpecular + totalDiffuse)));
+    material.transmissionAlpha = saturate(max(coverage, glint));
+  }
 }
 #endif
 `;

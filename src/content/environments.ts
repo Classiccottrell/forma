@@ -90,6 +90,7 @@ function makeThemeGradient(top: [number, number, number], bottom: [number, numbe
   const texture = new THREE.DataTexture(data, 1, height, THREE.RGBAFormat);
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.userData.themeGradient = true;
   texture.needsUpdate = true;
   return texture;
 }
@@ -397,8 +398,9 @@ export function makeDeepSpaceTexture(width = 512, height = 256): THREE.DataTextu
     const v = y / (height - 1);
     for (let x = 0; x < width; x++) {
       const u = x / width;
-      // Base: near-black at the top, deep navy toward the bottom.
-      let r = 3 + 7 * (1 - v), g = 4 + 10 * (1 - v), b = 12 + 34 * (1 - v);
+      // Keep the top dark. The lower sky needs enough blue to show a shadow.
+      const blue = (1 - v) ** 2;
+      let r = 3 + 22 * blue, g = 4 + 34 * blue, b = 12 + 59 * blue;
       // Nebulae: thresholded noise so they come in clouds with dark lanes between.
       const n1 = Math.max(0, fbm(u, v, 0) - 0.48) * 2.2;
       const n2 = Math.max(0, fbm(u, v, 5.3) - 0.5) * 2.2;
