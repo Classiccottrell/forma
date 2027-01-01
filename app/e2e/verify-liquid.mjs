@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { builtInPresets, registerAllContent } from '../../dist/content/index.js';
-import { shapeRegistry } from '../../dist/index.js';
+import { materialRegistry, shapeRegistry } from '../../dist/index.js';
 
 registerAllContent();
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url)));
@@ -86,8 +86,120 @@ try {
     console.log(shape.id, ...counts);
   }
   await page.evaluate(() => player.dispose());
+  if (shapes.some(shape => shape.id === 'spring')) await checkCoil(page);
+  await checkDarkFloors(page);
   assert.deepEqual(errors, []);
   console.log(shapes.length, 'shapes at three points in the melt');
 } finally {
   await browser.close();
+}
+
+// A positive pixel difference can hide a floor that lights up. Test
+// whether the contact actually darkens each backdrop. The editor test
+// also switches Courtyard after its real HDR finishes loading.
+async function checkDarkFloors(page) {
+  const sphere = { shapeId: 'sphere', shapeParams: shapeRegistry.require('sphere').defaultParameters };
+  const water = {
+    ...composition, ...sphere,
+    matter: { ...composition.matter, form: 'liquid', motion: 'manual', disperse: 0.72, cursor: 'off', density: 'low' },
+  };
+  const metal = { ...water, matter: undefined, materialId: 'chrome', materialParams: materialRegistry.require('chrome').defaultParameters };
+  await page.evaluate(async scene => {
+    window.player = Forma.embed(document.querySelector('main'), scene, {
+      lazy: false, current: false, view: { fov: 40, elevation: 14, fill: 0.46, anchor: { x: 0.5, y: 0.4 } },
+    });
+    await player.ready;
+    player.pause();
+  }, metal);
+  for (const environmentId of ['courtyard', 'midnight', 'deep-space', 'forest-night']) {
+    for (const study of [metal, water]) {
+      const result = await page.evaluate(scene => {
+        const runtime = player.runtime;
+        runtime.applyComposition(scene);
+        const gl = runtime.renderer.getContext();
+        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        function sample(enabled) {
+          runtime.setContactShadow({ enabled, strength: 0.45, softness: 0.5 });
+          runtime.update(0, 0);
+          runtime.composer.render(0);
+          const pixels = new Uint8Array(w * h * 4);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          return pixels;
+        }
+        const on = sample(true);
+        const off = sample(false);
+        const restored = sample(true).every((value, i) => value === on[i]);
+        let lighter = 0, darker = 0;
+        for (let i = 0; i < on.length; i += 4) {
+          const gain = (on[i] - off[i]) * 0.2126 + (on[i + 1] - off[i + 1]) * 0.7152 + (on[i + 2] - off[i + 2]) * 0.0722;
+          if (gain > 8) lighter++;
+          if (gain < -1) darker++;
+        }
+        return { lighter, darker, restored, opaque: on[3] === 255 && off[3] === 255, error: gl.getError() };
+      }, { ...study, environmentId, environmentParams: {} });
+      const name = environmentId + ' ' + study.materialId;
+      assert.equal(result.error, 0, name);
+      assert(result.opaque, name + ' lost its background');
+      assert(result.restored, name + ' changed after restoring its shadow');
+      assert.equal(result.lighter, 0, name + ' casts light onto the floor');
+      assert(result.darker > 100, name + ' has no contact shadow');
+      console.log(name, result);
+    }
+  }
+  await page.evaluate(() => player.dispose());
+}
+
+// Look through the turns head-on. Area alone would accept a single
+// solid cylinder. Count columns with at least three bands of liquid
+// separated by gaps, ignoring isolated pixels on the edge.
+async function checkCoil(page) {
+  const spring = {
+    ...composition, shapeId: 'spring', shapeParams: shapeRegistry.require('spring').defaultParameters,
+    matter: { ...composition.matter, form: 'liquid', motion: 'manual', cursor: 'off', density: 'low', disperse: 0.16 },
+  };
+  const samples = await page.evaluate(async scene => {
+    const p = Forma.embed(document.querySelector('main'), scene, {
+      lazy: false, current: false,
+      view: {
+        fov: 49, elevation: 0, azimuth: 25, fill: 0.57,
+        backdrop: 'transparent', shadow: { enabled: false, strength: 0.45, softness: 0.5 },
+      },
+    });
+    await p.ready;
+    p.pause();
+    const runtime = p.runtime;
+    const gl = runtime.renderer.getContext();
+    const { drawingBufferWidth: w, drawingBufferHeight: h } = gl;
+    const pixels = new Uint8Array(w * h * 4);
+    const samples = [];
+    for (const percent of [16, 30, 46, 100]) {
+      runtime.applyComposition({ ...scene, matter: { ...scene.matter, disperse: percent / 100 } });
+      runtime.update(0, 0);
+      runtime.composer.render(0);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let open = 0;
+      for (let x = 0; x < w; x++) {
+        let bands = 0, liquid = 0, clear = 0, inside = false;
+        for (let y = 0; y < h; y++) {
+          if (pixels[(y * w + x) * 4 + 3] > 4) {
+            clear = 0;
+            if (++liquid === 3 && !inside) { bands++; inside = true; }
+          } else {
+            liquid = 0;
+            if (++clear === 3) inside = false;
+          }
+        }
+        if (bands >= 3) open++;
+      }
+      samples.push({ percent, open, error: gl.getError() });
+    }
+    p.dispose();
+    return samples;
+  }, spring);
+  console.log('Spring columns with open gaps', samples.map(s => s.open).join(' '));
+  for (const sample of samples) {
+    assert.equal(sample.error, 0);
+    if (sample.percent === 100) assert(sample.open < 5, 'Strands should reach the pool');
+    else assert(sample.open >= (sample.percent === 46 ? 15 : 45), 'The coil fused at ' + sample.percent + '%');
+  }
 }

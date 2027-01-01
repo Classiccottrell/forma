@@ -70,14 +70,15 @@ export function sanitizeView(value: unknown): EmbedView {
 /** The view as it is on screen now: the live camera angle (including any orbiting by
  * hand, as far as the ±80° the controls, links and embeds go), lens, zoom, backdrop,
  * shadow and auto-spin. */
-export function currentView(scene: FormaScene | null, presentation: PresentationState, spin: number): EmbedView {
+export function currentView(scene: FormaScene | null, presentation: PresentationState): EmbedView {
   const view: EmbedView = {
     fov: presentation.fov,
     zoom: presentation.zoom,
     shadow: { enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness },
   };
   if (presentation.backdrop !== 'environment') view.backdrop = 'transparent';
-  if (spin) view.spin = spin;
+  // OrbitControls subtracts six degrees a second for each speed unit.
+  if (presentation.autoSpin && presentation.spinSpeed) view.spin = -6 * presentation.spinSpeed;
   if (presentation.fill !== 0.5) view.fill = presentation.fill;
   if (presentation.move !== 'none') view.move = presentation.move;
   if (presentation.anchorX !== 0.5 || presentation.anchorY !== 0.5) view.anchor = { x: presentation.anchorX, y: presentation.anchorY };
@@ -101,6 +102,8 @@ const round = (n: number) => Math.round(n * 10) / 10;
 export function presentationFromView(view: EmbedView, base: PresentationState): PresentationState {
   return {
     ...base,
+    autoSpin: !!view.spin,
+    spinSpeed: view.spin ? -view.spin / 6 : base.spinSpeed,
     fov: view.fov ?? base.fov,
     zoom: view.zoom ?? base.zoom,
     azimuth: view.azimuth ?? base.azimuth,

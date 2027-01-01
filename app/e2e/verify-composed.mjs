@@ -3,6 +3,7 @@
 // so this also works from a worktree or without network access.
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -69,24 +70,60 @@ function includesFiles(text, paths) {
     data[path]?.split(',')[1] === readFileSync(join(APP, 'public', path)).toString('base64'));
 }
 function observeUploads() {
-  if (!['blob:', 'file:'].includes(location.protocol)) return;
+  if (!['blob:', 'file:'].includes(location.protocol) && location.pathname !== '/guest.html') return;
   const uploads = window.uploads = { hdr: false, maps: [] };
   const gl = WebGL2RenderingContext.prototype;
   const upload = gl.texSubImage2D;
   gl.texSubImage2D = function (...args) {
     const pixels = args.at(-1);
     if (args[4] === 1024 && args[5] === 512 && ArrayBuffer.isView(pixels)) uploads.hdr = true;
-    if (pixels instanceof HTMLImageElement && pixels.src.startsWith('data:image/jpeg')) {
-      uploads.maps.push(pixels.src.length);
+    if (pixels instanceof HTMLImageElement) {
+      uploads.maps.push(pixels.src.startsWith('data:image/jpeg') ? pixels.src.length : pixels.src);
     }
     return upload.apply(this, args);
   };
 }
-async function verifyMetal(tab) {
+async function verifyMetal(tab, hosted = false) {
   await ready(tab);
   // Brushed Metal preserves the editor's tint and uses the normal and roughness maps.
-  const sizes = maps.slice(1).map((path) => 'data:image/jpeg;base64,'.length + readFileSync(join(APP, 'public', path)).toString('base64').length);
-  await tab.waitForFunction((required) => window.uploads.hdr && required.every((n) => window.uploads.maps.includes(n)), sizes, { timeout: 60000 });
+  const textures = maps.slice(1).map(path => hosted ? site + path
+    : 'data:image/jpeg;base64,'.length + readFileSync(join(APP, 'public', path)).toString('base64').length);
+  await tab.waitForFunction((required) => window.uploads.hdr && required.every((n) => window.uploads.maps.includes(n)), textures, { timeout: 60000 });
+}
+async function metalImage(tab) {
+  const canvas = tab.locator('canvas').first();
+  await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  return canvas.screenshot();
+}
+
+// Serve a real second origin. Intercepting the main HTML with route.fulfill
+// can give Chromium a synthetic address space and block loopback resources.
+async function onAnotherSite(context, snippet) {
+  const guest = createServer((req, res) => {
+    if (req.url !== '/guest.html') return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="en"><body style="margin:0">${snippet}</body></html>`);
+  });
+  const page = await context.newPage();
+  try {
+    await new Promise((resolve, reject) => {
+      guest.once('error', reject);
+      guest.listen(0, '127.0.0.1', resolve);
+    });
+    const url = 'http://localhost:' + guest.address().port + '/guest.html';
+    const received = new Set();
+    page.on('response', response => { if (response.ok()) received.add(response.url()); });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 640, height: 440 });
+    await page.goto(url);
+    await verifyMetal(page, true);
+    check('another site loads the hosted player, light and textures',
+      new URL(url).origin !== origin && [sky, ...maps].every(path => received.has(site + path)));
+    return await metalImage(page);
+  } finally {
+    await page.close();
+    guest.close();
+  }
 }
 let browser;
 try {
@@ -171,6 +208,7 @@ try {
     name: 'metal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(metal)),
   });
   await editor.getByText('Imported metal.json.').waitFor();
+  await editor.getByRole('radio', { name: 'Full screen' }).click();
   await editor.getByTestId('copy-code-btn').click();
   const code = await editor.getByTestId('embed-output').inputValue();
   check('Copy code still points at the hosted player and assets', code.includes('"assetBase":"' + site + '"') && code.includes(site + 'embed/forma.') && !code.includes('inlineAssets'));
@@ -189,6 +227,7 @@ try {
   await previewTab.close();
   await editor.close();
 
+  const hostedImage = await onAnotherSite(ctx, code);
   const requests = [];
   await ctx.setOffline(true);
   ctx.on('request', (request) => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
@@ -220,9 +259,11 @@ try {
     await offline.close();
   }
   const metalTab = await ctx.newPage();
+  await metalTab.emulateMedia({ reducedMotion: 'reduce' });
   await metalTab.setViewportSize({ width: 640, height: 440 });
   await metalTab.goto(standalone.url);
   await verifyMetal(metalTab);
+  check('the hosted and downloaded metal frames match', hostedImage.equals(await metalImage(metalTab)));
   await metalTab.screenshot({ path: join(OUT, 'metal.png') });
   check('standalone HDR and texture uploads work offline', requests.length === 0);
   await metalTab.close();

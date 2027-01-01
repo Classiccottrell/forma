@@ -56,6 +56,26 @@ describe('liquid contact', () => {
     return { pool, shadow, strengthAt };
   }
 
+  it('takes the colour out of dark floor contact without losing the shadow', () => {
+    const { pool, shadow, strengthAt } = setup();
+    const light = () => pool.material.uniforms.floorLight!.value as number;
+    const tint = new THREE.Color(0xff8899);
+    shadow.setLiquid(1, 0.84, -1.32);
+    shadow.setTint(tint, 0.8);
+    expect(light()).toBe(1);
+    const strength = strengthAt(3);
+    expect(strength).toBeGreaterThan(0);
+    shadow.setTint(tint, 0.01);
+    expect(light()).toBe(0);
+    expect(strengthAt(3)).toBe(strength);
+    shadow.setTint(tint, 0.2);
+    expect(light()).toBeGreaterThan(0);
+    expect(light()).toBeLessThan(1);
+    shadow.setTint(tint, 0.8);
+    expect(light()).toBe(1);
+    shadow.dispose();
+  });
+
   it('keeps a penumbra outside the spreading fluid, including after the solid disappears', () => {
     const { pool, shadow, strengthAt } = setup();
     shadow.setFade(0);

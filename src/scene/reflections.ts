@@ -14,8 +14,7 @@ function buildReflectionWorld(
 ): { scene: THREE.Scene; disposables: { dispose(): void }[] } {
   const scene = new THREE.Scene();
   const disposables: { dispose(): void }[] = [];
-  // The Softbox backdrop can be visible while its HDR is in flight
-  // or offline. A uniform white sky would hide silver against it.
+  // Flat bright backdrops need contrast in their reflection maps.
   const bright = background instanceof THREE.Color && backdropLuminance > 0.75;
   {
     const skyMaterial = new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false });
@@ -57,6 +56,13 @@ function buildReflectionWorld(
 
     const darkness = Math.min(1, Math.max(0, 1 - backdropLuminance / 0.3));
     if (darkness > 0) {
+      if (background instanceof THREE.Color) {
+        // Keep dark metal legible from the front and catch the back of
+        // glass with a narrow strip in a room without a skyline.
+        panel(new THREE.Color(8, 7.65, 7.5), 5, 5, [-4, 2, 3]);
+        panel(new THREE.Color(11, 12, 13), 1, 7, [4.5, 1, -4]);
+        panel(new THREE.Color(2.2, 2.6, 3), 6, 0.7, [1, -1, 5]);
+      }
       const glow = keyColor.clone().lerp(new THREE.Color(1, 1, 1), 0.4);
       const bandMaterial = new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(0.55 * darkness), side: THREE.BackSide, toneMapped: false });
       const bandGeometry = new THREE.CylinderGeometry(9, 9, 1.6, 48, 1, true);
@@ -118,3 +124,33 @@ export function createReflectionCube(
     for (const d of world?.disposables ?? []) d.dispose();
   }
 }
+
+/**
+ * Three fills empty space in its transmission buffer with half-alpha white.
+ * On a transparent canvas that can wash the reflections out completely.
+ * Keep the usual refraction wherever the ray hits an opaque background.
+ *
+ * A PNG cannot sample the page it will sit on. Retain some scattered light
+ * for rough and dyed glass. Estimate the emerging ray with two symmetric
+ * bends through a round body. Blend from the straight ray for thin shapes.
+ * Sample the same room as the surface, then give the rim and the strongest
+ * reflections enough opacity to survive compositing over a light page.
+ */
+export const GLASS_ON_ALPHA = `#include <transmission_fragment>
+#ifdef USE_TRANSMISSION
+if (transmitted.a < .999) {
+  vec3 light = vec3(.1 * material.roughness + .74 * (transmitted.a - .5));
+  #ifdef ENVMAP_TYPE_CUBE_UV
+  vec3 ray = refract(-v, n, 1. / material.ior);
+  float bend = material.thickness / (material.thickness + .4);
+  vec3 exitDir = normalize(mix(-v, reflect(v, ray), bend));
+  vec3 room = textureCubeUV(envMap, envMapRotation * exitDir, material.roughness).rgb;
+  light += min(vec3(.46), room * envMapIntensity * .13);
+  #endif
+  totalDiffuse -= (1. - light) * transmitted.rgb * material.transmission;
+  float coverage = 1. - (1. - material.transmissionAlpha) * (.23 + 1.24 * abs(dot(n, v)));
+  float glint = 1.1 * sqrt(max(0., max3(totalSpecular + totalDiffuse)));
+  material.transmissionAlpha = saturate(max(coverage, glint));
+}
+#endif
+`;

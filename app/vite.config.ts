@@ -164,14 +164,15 @@ function compactShaders(): Plugin {
     name: 'forma:compact-shaders',
     apply: 'build',
     transform(code, id) {
-      // The pinned matter modules contain long notes in their shader
-      // literals. Omit standalone prose in the app build while keeping
-      // shader line numbers, inline comments and directives intact.
+      // Apply the same whitespace rules to CC WebGL's tagged GLSL. The
+      // expressions inside these literals supply other chunks or a number.
+      // Keep each include and preprocessor directive on its own line.
       if (/\/dist\/matter\/(?:glsl|materials|FluidPass)\.js$/.test(id)) {
-        return code.replace(/\/\*\s*glsl\s*\*\/\s*`[^`]*`/g,
-          chunk => chunk.replace(/^[ \t]*\/\/ [^\r\n]*$/gm, ''));
+        return code.replace(/(\/\*\s*glsl\s*\*\/\s*`)([^`]*)`/g, (_, tag, glsl: string) =>
+          tag + compactShader(glsl.replace(/^[ \t]*\/\/ [^\r\n]*\r?\n/gm, '')) + '`');
       }
-      if (!/\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:shaders|postprocessing)\/[^/]+)\.js$/.test(id)) return;
+      const local = /\/dist\/(?:content\/(?:effects|opticsMaterial)|scene\/(?:ContactShadow|reflections))\.js$/.test(id);
+      if (!local && !/\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:shaders|postprocessing)\/[^/]+)\.js$/.test(id)) return;
       // Three ships shader chunks as string constants and complete shaders as static templates.
       if (id.includes('/three/build/')) {
         for (const node of this.parse(code).body.reverse()) {
@@ -185,7 +186,11 @@ function compactShaders(): Plugin {
           }
         }
       }
-      const shader = /(\b(?:vertexShader|fragmentShader)\s*:\s*(?:\/\*\s*glsl\s*\*\/\s*)?)`([^`\\$]*)`/g;
+      // Local chunks also include static GLSL assignments and tagged
+      // strings. Skip any with substitutions or escape sequences.
+      const shader = local
+        ? /((?:(?:vertexShader|fragmentShader)\s*:|\/\*\s*glsl\s*\*\/|=)\s*)`([^`\\$]*)`/g
+        : /(\b(?:vertexShader|fragmentShader)\s*:\s*(?:\/\*\s*glsl\s*\*\/\s*)?)`([^`\\$]*)`/g;
       return code.replace(shader, (_, key, source) => key + JSON.stringify(compactShader(source)));
     },
   };

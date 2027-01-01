@@ -130,6 +130,9 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
     const onPointerLeave = () => runtime.setMatterPointer(null);
     el.addEventListener('pointermove', onPointerMove);
     el.addEventListener('pointerleave', onPointerLeave);
+    // App chooses live playback or a still on its next render. A tick
+    // before that choice can give a new still scene a spurious loop pose.
+    scheduler.setManual(true);
     setScheduler(scheduler);
     scheduler.start();
 

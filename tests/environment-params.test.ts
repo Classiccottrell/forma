@@ -71,6 +71,68 @@ describe('environment lighting reflects the composition', () => {
     return found;
   };
 
+  it('queues both dark floors for upload and releases each when the environment changes', () => {
+    const runtime = makeHeadlessRuntime();
+    const disposed = vi.fn();
+    for (const id of ['midnight', 'courtyard']) {
+      runtime.applyComposition(composition(id));
+      const floor = runtime.scene.background as THREE.DataTexture;
+      expect(floor).toBeInstanceOf(THREE.DataTexture);
+      expect(floor.version).toBeGreaterThan(0);
+      floor.addEventListener('dispose', disposed);
+    }
+    runtime.applyComposition(composition('studio'));
+    expect(disposed).toHaveBeenCalledTimes(2);
+    runtime.dispose();
+  });
+
+  it('removes the previous lighting rig, including its directional lamp, on every switch', () => {
+    const runtime = makeHeadlessRuntime();
+    for (const def of environmentRegistry.list()) {
+      runtime.applyComposition(composition(def.id, { lightingMode: 'directional' }));
+      const previous = lights(runtime.scene);
+      expect(previous.some(light => light.visible && light instanceof THREE.DirectionalLight)).toBe(true);
+      runtime.applyComposition(composition(def.id === 'studio' ? 'midnight' : 'studio'));
+      expect(previous.filter(light => light.parent !== null), def.id).toHaveLength(0);
+    }
+    const last = lights(runtime.scene);
+    runtime.dispose();
+    expect(last.every(light => light.parent === null)).toBe(true);
+  });
+
+  it('places the light at the rendered contact point and returns the render hook on disposal', () => {
+    const runtime = makeHeadlessRuntime();
+    const { scene, renderer } = runtime;
+    const before = vi.fn();
+    scene.onBeforeRender = before;
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.set(0, 1, 7);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const draw = () => scene.onBeforeRender(renderer, scene, camera, runtime.mesh.geometry,
+      runtime.mesh.material as THREE.Material, new THREE.Group());
+    runtime.applyComposition(composition('midnight'));
+    const texture = scene.background as THREE.DataTexture;
+    draw();
+    const first = texture.offset.clone();
+    // The PNG crop differs from the preview. No runtime update between renders.
+    camera.setViewOffset(400, 300, 100, -50, 400, 300);
+    draw();
+    expect(texture.offset.x - first.x).toBeCloseTo(0.125);
+    expect(texture.offset.y - first.y).toBeCloseTo(1 / 12);
+    camera.clearViewOffset();
+    draw();
+    expect(texture.offset).toEqual(first);
+    expect(before).toHaveBeenCalledTimes(3);
+    runtime.applyComposition(composition('studio'));
+    expect(scene.onBeforeRender).toBe(before);
+    runtime.applyComposition(composition('courtyard'));
+    const other = vi.fn();
+    scene.onBeforeRender = other;
+    runtime.dispose();
+    expect(scene.onBeforeRender).toBe(other);
+  });
+
   it('applies saved light intensity and colour on the first render, not only after a later edit', () => {
     const runtime = makeHeadlessRuntime();
     runtime.applyComposition(composition('studio', { lightIntensity: 0, lightColor: '#ff0000' }));

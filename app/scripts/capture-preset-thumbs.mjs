@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { currentPlayer, withPlayer, holdFrame } from './capture-ready.mjs';
 import { captureManifest, MANIFEST } from './preset-capture-manifest.mjs';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,7 +17,9 @@ const dist = (file) => import(pathToFileURL(resolve(APP, '../dist', file)).href)
 const content = await dist('content/index.js');
 const { generateEmbedCode } = await dist('runtime/embed.js');
 const { fovForLens } = await dist('scene/framing.js');
+const { environmentRegistry } = await dist('registry/instances.js');
 content.registerAllContent();
+await currentPlayer(ORIGIN + '/embed/forma.js');
 
 const browser = await chromium.launch({
   channel: 'chrome', headless: true,
@@ -63,9 +66,8 @@ try {
             }
           : { fill: 0.56, azimuth: 20, elevation: 8 },
       });
-      await page.setContent(`<!doctype html><html><body style="margin:0;background:#0c1019">${snippet}</body></html>`, { waitUntil: 'load' });
-      await page.waitForSelector('[data-forma-ready]', { state: 'attached', timeout: 90_000 });
-      await page.waitForTimeout(1800);
+      await page.setContent(`<!doctype html><html><body style="margin:0;background:#0c1019">${withPlayer(snippet)}</body></html>`, { waitUntil: 'load' });
+      await holdFrame(page, environmentRegistry.require(preset.composition.environmentId).hdrPath);
       if (errors.length) throw new Error(`${preset.id}: ${errors.join('; ')}`);
       await page.screenshot({ path: resolve(OUT, `${preset.id}.png`) });
       console.log(`captured ${preset.id}`);

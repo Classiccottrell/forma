@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import {
   sampleMatter, seededRandom, createMatterUniforms, createMatterMaterial, FluidPass,
-  MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit, type MatterUniforms,
+  MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit,
 } from 'cc-webgl/matter';
+import { GLASS_ON_ALPHA } from '../scene/reflections.js';
 import { DEFAULT_SUBJECT_RADIUS as FRAMED_RADIUS } from '../scene/framing.js';
 import type { MatterSettings } from '../types.js';
 
@@ -45,7 +46,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * or diffuse, drawn with cc-webgl/matter. Owned by FormaRuntime; inactive (nothing drawn,
  * nothing extra in the composer) while the composition has no `matter` settings. */
 export class MatterLayer {
-  readonly uniforms: MatterUniforms = createMatterUniforms();
+  readonly uniforms: ReturnType<typeof createMatterUniforms> = createMatterUniforms();
   private readonly points: THREE.Points;
   private readonly spriteMaterial: THREE.ShaderMaterial;
   private readonly fluid: FluidPass | null;
@@ -95,7 +96,6 @@ export class MatterLayer {
     this.uniforms.uSize.value = 0.022 * FRAMED_RADIUS;
     if (composer && camera instanceof THREE.PerspectiveCamera) {
       this.fluid = new FluidPass(camera, this.uniforms);
-      this.fluid.liquidUniforms.uRadius.value = 0.062 * FRAMED_RADIUS;
       this.fluid.enabled = false;
       composer.insertPass(this.fluid, 1); // straight after the scene render, before effects
       ensureOutputPassLast?.();
@@ -117,11 +117,17 @@ export class MatterLayer {
     const bs = geometry.boundingSphere!;
     this.crack.uCenter.value.copy(bs.center);
     this.crack.uRadiusInv.value = bs.radius > 0 ? 1 / bs.radius : 1;
+    // Measure the tube in the same unit sphere as its particles. Recalculate
+    // when a live edit changes its thickness or the size of the whole shape.
+    this.uniforms.uStrandWeight.value = typeof params.tube === 'number'
+      ? 1 - THREE.MathUtils.smoothstep(params.tube * this.crack.uRadiusInv.value, 0.09, 0.27) : 0;
     // A new shape resamples now; edits to the same shape wait for the edit to settle.
     this.resampleAt = changed ? 0 : performance.now() + 150;
   }
 
-  /** Adds the crack-away and cursor holes to a mesh material. Idempotent per material. */
+  /** Preserve reflections on transparent glass. For each material, crack
+   * away opaque patches as the solid breaks up. Scatter and Wake open
+   * holes, while Push, Attract and Vortex loosen the surface locally. */
   patchMaterial(material: THREE.Material): void {
     const tagged = material as THREE.Material & { __formaMatter?: true };
     if (tagged.__formaMatter) return;
@@ -141,16 +147,15 @@ export class MatterLayer {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vMatterObj;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatterObj = position;');
-      shader.fragmentShader = shader.fragmentShader.replace(/void main\(\)\s*\{/, `
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <transmission_fragment>', GLASS_ON_ALPHA)
+        .replace(/void main\(\)\s*\{/, `
 uniform float uBreak, uAspect, uPush, uStrength, uReachK, uRadiusInv; uniform int uHoleMode; uniform vec2 uBuf, uPointer;
 uniform vec3 uTrail[${WAKE_TRAIL_LENGTH}], uCenter; varying vec3 vMatterObj;
 ${MATTER_GLSL}
 float matterHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main() {
-  // Breaking: the surface stays opaque but cracks away in ragged patches (never a
-  // see-through shell with the particle form inside it).
   if(uBreak>0.){ vec3 q=(vMatterObj-uCenter)*uRadiusInv; float k=snoise(q*2.3)*.5+.5+snoise(q*7.5)*.12; if(k<uBreak) discard; }
-  // Cursor holes: Push/Attract/Vortex loosen a little; Scatter and Wake open it.
   if(uHoleMode>0){
     vec2 ndc=gl_FragCoord.xy/uBuf*2.-1.; float h=0.;
     if(uHoleMode<=4) h=reachAt(ndc,uPointer,uAspect,uReachK)*uPush*(uHoleMode==4?1.:.45);
@@ -339,7 +344,9 @@ void main() {
     // a linear Disperse value turns every shape into the same full-frame haze
     // around 0.5. Delay only its *visual* spread; the authored value, trigger,
     // page-current state and the fully dispersed end state stay unchanged.
-    u.uDisperse.value = d * (1 - gas) + d * d * gas;
+    // Give narrower turns more time to separate before the gas fills the gaps.
+    const thin = u.uStrandWeight.value;
+    u.uDisperse.value = d * (1 - gas) + d * d * gas * (1 - (1 - d) * thin);
     u.uPointer.value.copy(this.pointer);
     u.uPush.value += ((this.pointerActive && !reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
     const cursor = reducedMotion ? 'off' : s.cursor;
@@ -367,11 +374,20 @@ void main() {
     const density = DENSITY[s.density];
     const drawn = Math.round(density * (1 + (GAS_EXTRA - 1) * gas));
     this.points.geometry.setDrawRange(0, drawn);
-    this.points.visible = !this.fluid || liquid < 0.995;
+    // An intact surface needs no additive sprites. Fade their base
+    // opacity in as the first pieces break away, including a local
+    // pointer response. The newest Wake mark is the last to clear.
+    const local = cursor === 'off' ? 0 : cursor === 'wake' ? u.uTrail.value[0]!.z : u.uPush.value;
+    const release = Math.min(1, 12 * (1 - solid + d + local * s.strength));
+    this.points.visible = release > 0.001 && (!this.fluid || liquid < 0.995);
     const gain = Math.sqrt(25_000 / drawn);
-    u.uOpacity.value = gain * (0.035 + 0.2 * Math.max(Math.min(1, d * 2.5), gas * 0.8)) * (1 + gas * d * 0.5);
+    u.uOpacity.value = gain * (0.035 * release + 0.2 * Math.max(Math.min(1, d * 2.5), gas * 0.8)) * (1 + gas * d * 0.5);
     if (this.fluid) {
       this.fluid.enabled = liquid > 0.01;
+      // Match the strand while its turns are separate, then expand each
+      // particle to the normal size as the liquid gathers in the pool.
+      const hold = thin * (1 - THREE.MathUtils.smoothstep(d, 0.39, 0.64));
+      this.fluid.liquidUniforms.uRadius.value = (0.062 - 0.037 * hold * hold) * FRAMED_RADIUS;
       this.fluid.mix = liquid;
       this.fluid.time = u.uTime.value;
       this.fluid.shimmer = liquid * Math.sin(Math.PI * d);

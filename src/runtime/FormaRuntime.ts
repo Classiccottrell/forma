@@ -501,6 +501,27 @@ export class FormaRuntime {
 
   // --- environment -------------------------------------------------------
 
+  /** Keep the light under the object, including on an off-centre phone crop.
+   * PNG export changes the camera just before drawing, after the regular
+   * update. Project here so the backdrop uses the actual shot in both paths.
+   * The texture covers twice the viewport to keep its edges out of sight. */
+  private placeFloorLight(texture: THREE.DataTexture): void {
+    const scene = this.scene, before = scene.onBeforeRender;
+    const p = new THREE.Vector3();
+    const place: THREE.Scene['onBeforeRender'] = (...args) => {
+      before.apply(scene, args);
+      if (scene.background !== texture) return;
+      p.copy(this.shadow.plane.position);
+      p.y += this.matter.liquidAmount * (this.matter.poolFloor - p.y);
+      p.project(args[2]);
+      if (Number.isFinite(p.x + p.y)) texture.offset.set((1 - p.x) / 4, (1 - p.y) / 4);
+    };
+    scene.onBeforeRender = place;
+    this.environmentSlot.registry.track(() => {
+      if (scene.onBeforeRender === place) scene.onBeforeRender = before;
+    });
+  }
+
   private rebuildEnvironmentSlot(next: Composition): void {
     this.invalidateEnvironmentLoad();
     this.environmentSlot.registry.disposeAll();
@@ -510,6 +531,7 @@ export class FormaRuntime {
     const handle = def.create(params as any, { registry: this.environmentSlot.registry, scene: this.scene });
     this.environmentSlot.registry.track(() => handle.dispose());
     this.environmentSlot.handle = handle;
+    if (handle.floor) this.placeFloorLight(handle.floor.texture);
     // `create` builds the rig at its authored values; this applies the
     // composition's own lighting so a saved or imported one renders as saved.
     def.update?.(handle, params as any);
@@ -570,10 +592,10 @@ export class FormaRuntime {
    * its background and key light, and owns it in the environment slot. */
   private applyReflectionMap(params: Record<string, unknown>): void {
     const key = this.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight && o.visible);
-    const background = this.scene.background as THREE.Color | THREE.Texture | null;
+    const background = this.environmentSlot.handle?.floor?.room ?? this.scene.background;
     const tint = environmentTint(background, key ? key.color : new THREE.Color(1, 1, 1));
     this.atmosphere.setTint(tint.color, tint.luminance);
-    this.shadow.setTint(tint.color);
+    this.shadow.setTint(tint.color, tint.luminance);
     const target = createReflectionMap(this.renderer, background, key ? key.color.clone() : new THREE.Color(1, 1, 1), tint.luminance);
     if (!target) return;
     this.scene.environment = target.texture;

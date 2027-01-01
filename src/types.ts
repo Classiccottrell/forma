@@ -146,6 +146,8 @@ export interface EffectCreateContext {
 }
 
 export interface EnvironmentHandle {
+  /** A visible floor light and the room colour used for reflections behind it. */
+  readonly floor?: { texture: THREE.DataTexture; room: THREE.Color };
   dispose(): void;
 }
 

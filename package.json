@@ -20,7 +20,7 @@
     "cc-webgl": "file:../cc-webgl"
   },
   "ccWebgl": {
-    "ref": "82cb59ca92d324f70a3659f4b403b1d71c81f3db"
+    "ref": "bef63999527d30f48ec44ea13c9b8e32b3b50fa1"
   },
   "peerDependencies": {
     "three": "^0.185.1"

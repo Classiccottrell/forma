@@ -14,6 +14,18 @@ describe('built-in presets', () => {
     expect(forms).toEqual(new Set(['solid', 'liquid', 'gas']));
   });
 
+  it('keeps the coin and the frosted card in their intended light', () => {
+    const rooms = [
+      ['chrome-badge-studio', 'studio'],
+      ['frosted-notched-card-softbox', 'softbox'],
+    ] as const;
+    for (const [id, environment] of rooms) {
+      const preset = presets.find(p => p.id === id);
+      expect(preset?.composition.environmentId, id).toBe(environment);
+      expect(preset?.tags, id).toContain(environment);
+    }
+  });
+
   it('every preset id is unique', () => {
     const ids = presets.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);

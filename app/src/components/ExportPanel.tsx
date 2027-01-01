@@ -11,8 +11,6 @@ export interface ExportPanelProps {
   scene: FormaScene | null;
   composition: Composition;
   presentation: PresentationState;
-  /** Auto-spin as degrees per second (0 off). */
-  spin: number;
   onImportComposition(composition: Composition): void;
 }
 
@@ -61,7 +59,7 @@ function ExportChoices<T extends string | number>({ label, options, value, selec
 
 /** Export: embed code (hosted bundle), a standalone HTML page (bundle inlined), PNG at
  * 1×/2×/4×, a link to the exact scene, and composition JSON in and out. */
-export function ExportPanel({ scene, composition, presentation, spin, onImportComposition }: ExportPanelProps) {
+export function ExportPanel({ scene, composition, presentation, onImportComposition }: ExportPanelProps) {
   const [height, setHeight] = useState<(typeof HEIGHTS)[number][0]>('480px');
   const [width, setWidth] = useState(1024);
   const [pngHeight, setPngHeight] = useState(1024);
@@ -75,7 +73,7 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
 
   const embedOptions = () => ({
     ...hosted(),
-    view: currentView(scene, presentation, spin),
+    view: currentView(scene, presentation),
     height,
   });
   const background = presentation.backdrop === 'gradient' ? GRADIENT_BACKDROP : undefined;
@@ -124,7 +122,7 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
 
   async function handleCopyLink() {
     const editorUrl = new URL(EDITOR_PATH, window.location.origin).href;
-    const link = sceneLink(editorUrl, composition, currentView(scene, presentation, spin));
+    const link = sceneLink(editorUrl, composition, currentView(scene, presentation));
     setOutput(link);
     setStatus({ text: (await copy(link)) ? 'Scene link copied. It opens this exact scene in the editor.' : 'Scene link below. Select it and copy.' });
   }

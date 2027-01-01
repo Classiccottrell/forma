@@ -21,6 +21,40 @@ try {
   assert.match(device, /swiftshader/i);
   await page.goto(origin + '/editor');
   await page.locator('.viewport-host canvas').waitFor();
+  async function open(section) {
+    const header = page.getByTestId('section-header-' + section);
+    if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
+  }
+  async function materialTab(name) {
+    await open('material');
+    const tabs = page.getByRole('tablist', { name: 'Material views' });
+    await tabs.getByRole('tab', { name, exact: true }).click();
+  }
+  async function pick(section, name) {
+    if (section === 'material') await materialTab('Library');
+    else await open(section);
+    const target = page.getByRole('option', { name: new RegExp('^' + name + ',') });
+    await target.click();
+    assert.equal(await target.getAttribute('aria-selected'), 'true');
+  }
+  async function sizeExport() {
+    await open('export');
+    await page.getByTestId('export-width').fill('400');
+    await page.getByTestId('export-height').fill('300');
+    await page.getByRole('radio', { name: '1×' }).click();
+  }
+  async function capture(transparent) {
+    await open('export');
+    await page.getByLabel('Transparent background').setChecked(transparent);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('export-png-btn').click(),
+    ]);
+    const png = await readFile(await download.path());
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [400, 300]);
+    return png.toString('base64');
+  }
+
   const studies = page.getByLabel('Open a material study');
   const melt = page.getByRole('slider', { name: 'Melt position' });
   await studies.selectOption('water-study');
@@ -28,6 +62,15 @@ try {
   await shotShortcut.press('Enter');
   await shotShortcut.waitFor({ state: 'hidden' });
   assert(await studies.evaluate(el => el === document.activeElement));
+  await sizeExport();
+  // The editor must not advance the loop before it learns the system
+  // wants a still. The first frame should match the Melt control.
+  assert.equal(await melt.inputValue(), '0.62');
+  const atRest = await capture(true);
+  await melt.fill('0.61');
+  await melt.fill('0.62');
+  assert(atRest === await capture(true), 'Water Study opened at a different position than the Melt control');
+  console.log('Still preview opens at the displayed 62% Melt.');
   await melt.fill('0.84');
   await page.waitForFunction(() => window.history.state?.formaScene?.length > 0 &&
     JSON.parse(atob(window.history.state.formaScene.slice(7).replace(/-/g, '+').replace(/_/g, '/'))).c.matter?.disperse === 0.84);
@@ -87,16 +130,8 @@ try {
   console.log('A paused form change and scroll edit repaint without advancing the loop.');
 
   await studies.selectOption('optical-glass');
-  async function open(section) {
-    const header = page.getByTestId('section-header-' + section);
-    if (await header.getAttribute('aria-expanded') !== 'true') await header.click();
-  }
-  async function pick(section, name) {
-    await open(section);
-    const target = page.getByRole('option', { name: new RegExp('^' + name + ',') });
-    await target.click();
-    assert.equal(await target.getAttribute('aria-selected'), 'true');
-  }
+  await sizeExport();
+  const originalGlass = await capture(false);
   await pick('material', 'Chrome');
   await still();
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -125,20 +160,6 @@ try {
   await pick('environment', 'Studio');
   console.log('Chrome, Softbox, Glass and Studio can be selected in sequence.');
 
-  await open('export');
-  await page.getByTestId('export-width').fill('400');
-  await page.getByTestId('export-height').fill('300');
-  await page.getByRole('radio', { name: '1×' }).click();
-  async function capture(transparent) {
-    await open('export');
-    await page.getByLabel('Transparent background').setChecked(transparent);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByTestId('export-png-btn').click(),
-    ]);
-    return (await readFile(await download.path())).toString('base64');
-  }
-
   // Compare real exports so a selected menu entry alone cannot pass
   // for a rendered Studio reflection or a visible shadow.
   async function difference(first, second) {
@@ -165,6 +186,11 @@ try {
     }, [first, second]);
   }
   const glass = await capture(false);
+  assert(originalGlass === glass, 'Changing finish and room lost the Bent Light glass settings');
+  await materialTab('Settings');
+  const thickness = page.getByRole('slider', { name: 'Thickness', exact: true });
+  assert.equal(await thickness.inputValue(), '2.8');
+  assert.equal(await page.getByRole('slider', { name: 'Transmission', exact: true }).inputValue(), '1');
   await pick('material', 'Chrome');
   const metal = await capture(false);
   const finish = await difference(glass, metal);
@@ -174,6 +200,62 @@ try {
   const back = await difference(metal, await capture(false));
   assert.deepEqual(back, { darker: 0, brighter: 0 });
   console.log('Chrome returns to the same Studio highlights after Softbox.', finish);
+  // The extra directional lamp used to remain in the scene after
+  // leaving Gradient Sky. A bright red lamp makes the leak obvious.
+  await pick('environment', 'Gradient Sky');
+  await page.getByLabel('Lighting Mode', { exact: true }).selectOption('directional');
+  await page.getByLabel('Light Color', { exact: true }).fill('#ff2400');
+  await page.getByRole('slider', { name: 'Light Intensity', exact: true }).fill('2');
+  await pick('environment', 'Studio');
+  await pick('environment', 'Gradient Sky');
+  assert.equal(await page.getByLabel('Lighting Mode', { exact: true }).inputValue(), 'directional');
+  assert.equal(await page.getByLabel('Light Color', { exact: true }).inputValue(), '#ff2400');
+  assert.equal(await page.getByRole('slider', { name: 'Light Intensity', exact: true }).inputValue(), '2');
+  await pick('environment', 'Studio');
+  assert(metal === await capture(false), 'A lamp from Gradient Sky changed the Studio export');
+  console.log('Studio exports the same image after a directional light in Gradient Sky.');
+  // A white key produced a red shadow on the nearly black Courtyard
+  // floor. Wait for its HDR before comparing only the floor switch.
+  const lighting = page.waitForResponse('**/royal_esplanade_512.hdr');
+  await pick('environment', 'Courtyard');
+  const courtyard = await lighting;
+  assert(courtyard.ok());
+  await courtyard.finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const floor = page.getByLabel('Floor shadow');
+  const darkFloor = await capture(false);
+  await open('camera');
+  await floor.uncheck();
+  const glow = await difference(darkFloor, await capture(false));
+  assert(glow.darker > 100, 'Courtyard lost its floor shadow. ' + JSON.stringify(glow));
+  assert.equal(glow.brighter, 0, 'Switching on a shadow made the dark floor glow. ' + JSON.stringify(glow));
+  await open('camera');
+  await floor.check();
+  await pick('environment', 'Studio');
+  assert.deepEqual(await difference(metal, await capture(false)), { darker: 0, brighter: 0 });
+  console.log('Courtyard stays dark and Studio keeps its shadow.', glow);
+  // Leave a custom finish inactive, load another scene, and step back.
+  // Undo needs the set of inactive choices as well as the visible surface.
+  await pick('material', 'Glass');
+  await materialTab('Settings');
+  await thickness.fill('0.6');
+  await pick('material', 'Glass');
+  await materialTab('Settings');
+  assert.equal(await thickness.inputValue(), '0.6');
+  await pick('material', 'Chrome');
+  await studies.selectOption('silver-knot');
+  const undo = page.getByRole('button', { name: 'Undo last change' });
+  await undo.click();
+  await page.getByRole('button', { name: 'Redo last change' }).click();
+  await pick('material', 'Glass');
+  await materialTab('Settings');
+  assert.equal(await thickness.inputValue(), '1.45', 'The next scene inherited a Glass edit');
+  await undo.click();
+  await undo.click();
+  await pick('material', 'Glass');
+  await materialTab('Settings');
+  assert.equal(await thickness.inputValue(), '0.6', 'Undo lost the inactive Glass edit');
+  console.log('Bent Light keeps its finish and room settings through comparisons and undo.');
   for (const id of ['optical-glass', 'water-study']) {
     await studies.selectOption(id);
     if (id === 'water-study') await melt.fill('0.72');
@@ -204,7 +286,6 @@ try {
     console.log(id, coverage);
   }
   const shadow = await capture(false);
-  const floor = page.getByLabel('Floor shadow');
   await open('camera');
   assert(await floor.isChecked());
   await floor.uncheck();

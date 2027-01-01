@@ -50,14 +50,14 @@ export class ContactShadow {
       transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       uniforms: {
         strength: { value: 0 }, softness: { value: 0.5 },
-        contact: { value: 0 }, transmission: { value: 0 },
+        contact: { value: 0 }, transmission: { value: 0 }, floorLight: { value: 1 },
       },
       vertexShader: `varying vec2 footprint; void main(){ footprint=position.xy;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       // The soft penumbra is present through the fall. Concentrate the
       // contact at the lip as the pool settles. Clear liquid transmits
       // some light there, while molten metal keeps a dark footprint.
-      fragmentShader: `uniform float strength, softness, contact, transmission;
+      fragmentShader: `uniform float strength, softness, contact, transmission, floorLight;
         varying vec2 footprint;
         void main(){
           float r = length(footprint);
@@ -67,7 +67,8 @@ export class ContactShadow {
           float clear = transmission * contact;
           float light = clear * smoothstep(-.02, .52, dot(footprint, vec2(.8, -.74))) * lip;
           float alpha = strength * (shade * (.86 - .49*clear) + .64*clear*lip);
-          gl_FragColor = vec4(mix(vec3(.016,.024,.038), vec3(.38,.48,.52), light), min(.9, alpha));
+          vec3 tint = mix(vec3(.016,.024,.038), vec3(.38,.48,.52), light);
+          gl_FragColor = vec4(tint * floorLight, min(.9, alpha));
         }`,
     }));
     this.poolContact.onBeforeRender = (_renderer, _scene, camera) => {
@@ -127,16 +128,20 @@ export class ContactShadow {
     scene.add(this.blurPlane);
   }
 
-  /** Tints the shadow toward the backdrop: a deep, saturated shade of its hue reads as
-   * the same light blocked, where plain black reads as a grey smudge. Null goes back to black. */
-  setTint(color: THREE.Color | null): void {
-    if (!color) {
+  /** Fade the tint to black on dark floors. Below 0.12 the atmosphere uses
+   * the key light's hue instead of the backdrop. Saturating a white light's
+   * nominal hue (zero) would leave a red pool on a nearly black floor.
+   * Keep the opacity so transparent exports still carry a real shadow. */
+  setTint(color: THREE.Color | null, backdropLightness = 1): void {
+    const light = color ? THREE.MathUtils.smoothstep(backdropLightness, 0.12, 0.4) : 0;
+    this.poolContact.material.uniforms.floorLight!.value = light;
+    if (!color || !light) {
       this.shadowColor.value.setRGB(0, 0, 0);
       return;
     }
     const hsl = { h: 0, s: 0, l: 0 };
     color.getHSL(hsl);
-    this.shadowColor.value.setHSL(hsl.h, Math.min(1, 0.35 + hsl.s * 0.6), 0.14);
+    this.shadowColor.value.setHSL(hsl.h, Math.min(1, 0.35 + hsl.s * 0.6), 0.14 * light);
   }
 
   set(settings: ContactShadowSettings): void {

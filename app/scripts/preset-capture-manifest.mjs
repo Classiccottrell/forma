@@ -27,6 +27,7 @@ export function sourceHash() {
     ...['package.json', 'package-lock.json', 'vite.config.ts', 'vite.browser.config.ts'].map((name) => resolve(ROOT, name)),
     resolve(APP, 'vite.config.ts'),
     resolve(APP, 'scripts/capture-preset-thumbs.mjs'),
+    resolve(APP, 'scripts/capture-ready.mjs'),
     fileURLToPath(import.meta.url),
   ].sort();
   const hash = createHash('sha256');

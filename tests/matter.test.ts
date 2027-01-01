@@ -4,6 +4,7 @@ import {
   FormaRuntime, serializeComposition, deserializeComposition, parseMatterSettings, MATTER_DEFAULTS, parseAtmosphereSettings, ATMOSPHERE_DEFAULTS,
   shapeRegistry, materialRegistry, environmentRegistry, type Composition, type MatterSettings,
 } from '../src/index.js';
+import type { MatterLayer } from '../src/runtime/MatterLayer.js';
 import { ensureHarnessContentRegistered } from './testUtils.js';
 
 ensureHarnessContentRegistered();
@@ -99,6 +100,43 @@ describe('matter layer', () => {
     runtime.dispose();
   });
 
+  it('keeps the intact solid clean and draws particles only as they break free', () => {
+    const runtime = matterRuntime();
+    const solid = (disperse: number) => composition('sphere', low({ form: 'solid', motion: 'manual', disperse, cursor: 'off' }));
+    const points = runtime.scene.children.find(o => o instanceof THREE.Points)!;
+    runtime.applyComposition(solid(0));
+    runtime.updateMatter(0, 0);
+    expect(points.visible).toBe(false);
+    runtime.applyComposition(solid(0.005));
+    runtime.updateMatter(0, 0);
+    expect(points.visible).toBe(true);
+    const start = formOf(runtime).uniforms.uOpacity.value;
+    runtime.applyComposition(solid(0.3));
+    runtime.updateMatter(0, 0);
+    expect(start).toBeLessThan(formOf(runtime).uniforms.uOpacity.value * 0.1);
+    runtime.applyComposition(solid(0));
+    runtime.updateMatter(0, 0);
+    expect(points.visible).toBe(false);
+    runtime.dispose();
+  });
+
+  it.each(['scatter', 'wake'] as const)('shows the local %s response until the solid recovers', cursor => {
+    const runtime = matterRuntime();
+    runtime.applyComposition(composition('sphere', low({ form: 'solid', motion: 'manual', disperse: 0, cursor })));
+    const points = runtime.scene.children.find(o => o instanceof THREE.Points)!;
+    runtime.updateMatter(0, 0);
+    expect(points.visible).toBe(false);
+    runtime.setMatterPointer({ x: 0, y: 0 });
+    runtime.updateMatter(1 / 60, 1 / 60);
+    expect(points.visible).toBe(true);
+    runtime.setMatterPointer(null);
+    runtime.updateMatter(1 / 60, 2 / 60);
+    expect(points.visible).toBe(true);
+    for (let i = 3; i <= 200; i++) runtime.updateMatter(1 / 60, i / 60);
+    expect(points.visible).toBe(false);
+    runtime.dispose();
+  });
+
   it('cracks the solid surface away as it disperses, and restores it when matter is turned off', () => {
     const runtime = matterRuntime();
     runtime.applyComposition(composition('sphere', low({ disperse: 0 })));
@@ -181,8 +219,45 @@ describe('matter layer', () => {
 
   /** The matter layer's own Form weights (private; read for these checks only). */
   const formOf = (runtime: FormaRuntime) => (runtime as unknown as {
-    matter: { liquidAmount: number; uniforms: { uForm: { value: THREE.Vector4 } } };
+    matter: MatterLayer;
   }).matter;
+
+  it('measures thin strands from the geometry and clears the weight on a shape change', () => {
+    const runtime = matterRuntime();
+    try {
+      for (const amount of [0, 0.16, 0.39, 0.48, 0.64, 0.72, 1]) {
+        runtime.applyComposition(composition('spring', low({ form: 'liquid', motion: 'manual', disperse: amount })));
+        runtime.update(0, 2);
+        expect(formOf(runtime).uniforms.uStrandWeight.value).toBeCloseTo(1);
+        expect(formOf(runtime).liquidDisperse).toBeCloseTo(amount);
+        expect(runtime.matterState?.disperse).toBe(amount);
+      }
+      for (const [shape, weight] of [['spiral', 1], ['sphere', 0], ['spring', 1], ['torus', 0]] as const) {
+        runtime.applyComposition(composition(shape, low({ form: 'liquid', motion: 'manual', disperse: 0.2 })));
+        runtime.update(0, 2);
+        expect(formOf(runtime).uniforms.uStrandWeight.value).toBeCloseTo(weight);
+      }
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('preserves the edited Gas amount and slows the spread only for narrow tubes', () => {
+    const runtime = matterRuntime();
+    try {
+      for (const [shape, amount, spread] of [
+        ['spring', 0, 0], ['spring', 0.55, 0.55 ** 3], ['spring', 1, 1], ['sphere', 0.55, 0.55 ** 2],
+      ] as const) {
+        runtime.applyComposition(composition(shape, low({ form: 'gas', motion: 'manual', disperse: amount })));
+        runtime.update(0, 2);
+        expect(runtime.matterState).toEqual({ form: 'gas', disperse: amount });
+        expect(formOf(runtime).uniforms.uDisperse.value).toBeCloseTo(spread);
+        expect(formOf(runtime).gasAmount).toBeCloseTo(amount);
+      }
+    } finally {
+      runtime.dispose();
+    }
+  });
 
   it('shows a new form immediately on a held frame and preserves a paused transition', () => {
     const runtime = matterRuntime();
