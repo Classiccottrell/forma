@@ -1,8 +1,7 @@
-// Refreshes the fallback copies of the linefield pieces the composed scenes use
-// (app/linefield/<piece>.html) from linefield's published downloads. The build reads the
-// live pieces itself; these copies are only used when that fails (offline, or a piece
-// removed or broken upstream). Run: npm run linefield:refresh
-import { readdirSync, writeFileSync } from 'node:fs';
+// Keep the offline backgrounds aligned with the drawings a build would fetch.
+// Check or refresh the complete set. A bad response must leave all copies alone.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,15 +13,47 @@ const { isLinefieldBake, bakeJoinsCurrent } = await dist('runtime/compose.js');
 content.registerAllContent();
 
 const wanted = [...new Set(content.composedScenes().map((scene) => scene.piece))];
-let failed = 0;
-for (const piece of wanted) {
-  const url = new URL(`${piece}.html`, SOURCE).href;
-  const response = await fetch(url);
-  const html = response.ok ? await response.text() : '';
-  if (!isLinefieldBake(html) || !bakeJoinsCurrent(html)) { console.error(`skip ${piece}: ${url} is ${response.ok ? 'expected a linefield bake with the shared current' : `HTTP ${response.status}`}`); failed++; continue; }
-  writeFileSync(resolve(APP, 'linefield', `${piece}.html`), html);
-  console.log(`updated app/linefield/${piece}.html (${(html.length / 1024).toFixed(0)} KB)`);
+const { values: { from, check } } = parseArgs({
+  options: { check: { type: 'boolean' }, from: { type: 'string' } },
+});
+const folder = resolve(APP, 'linefield');
+
+async function drawing(name) {
+  if (from !== undefined) return readFileSync(resolve(from, name));
+  const url = new URL(name, SOURCE);
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status} at ${url}`);
+  return Buffer.from(await response.arrayBuffer());
 }
-const stale = readdirSync(resolve(APP, 'linefield')).filter((f) => f.endsWith('.html') && !wanted.includes(f.replace(/\.html$/, '')));
-if (stale.length) console.log(`no scene uses: ${stale.join(', ')} (safe to delete)`);
-process.exit(failed ? 1 : 0);
+
+const copies = new Map();
+for (const piece of wanted) {
+  const name = `${piece}.html`;
+  try {
+    const bytes = await drawing(name);
+    const html = bytes.toString('utf8');
+    if (!isLinefieldBake(html) || !bakeJoinsCurrent(html)) {
+      throw new Error('expected a Linefield download with the shared current');
+    }
+    const title = html.match(/<title>linefield — ([\w-]+)<\/title>/i);
+    if (title && title[1] !== piece) throw new Error(`received the drawing for ${title[1]}`);
+    if (check && !readFileSync(resolve(folder, name)).equals(bytes)) {
+      throw new Error('offline copy differs');
+    }
+    copies.set(name, bytes);
+  } catch (error) {
+    console.error(`${name}: ${error.message}`);
+    process.exitCode = 1;
+  }
+}
+
+if (copies.size === wanted.length) {
+  for (const [name, bytes] of copies) {
+    if (!check) writeFileSync(resolve(folder, name), bytes);
+    console.log(`${check ? 'matched' : 'updated'} app/linefield/${name} (${bytes.length} bytes)`);
+  }
+} else {
+  console.error('Left all offline copies unchanged.');
+}
+const stale = readdirSync(folder).filter((f) => f.endsWith('.html') && !wanted.includes(f.slice(0, -5)));
+if (stale.length) console.log(`No scene uses ${stale.join(', ')}`);

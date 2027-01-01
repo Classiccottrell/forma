@@ -84,8 +84,12 @@ leave the editor alone. [See the desktop and phone review](reviews/2026-12-31-wa
   to place the object and how strongly the field carries its particles.
 - The build uses Linefield's published HTML downloads. It checks that
   the file is a drawing with a shared current and falls back to the copy
-  in `app/linefield/` if it can't use the published file. Refresh those
-  copies with `npm run linefield:refresh`. Use `FORMA_LINEFIELD=vendored`
+  in `app/linefield/` if it can't use the published file. After building
+  the library, run `npm run linefield:refresh -- --check` in `app/` to
+  compare the three files without writing to disk. Omit `--check` to
+  refresh them. A missing or invalid drawing leaves all three untouched.
+  Append `--from /path/to/linefield/downloads` after the npm separator
+  to compare or refresh from a local build. Use `FORMA_LINEFIELD=vendored`
   to build with the checked-in copies alone.
 - Export tries the published drawing first. After four seconds, or if the
   response is unusable, it tries the background packaged with the site
@@ -217,6 +221,14 @@ with the offline download. Set `FORMA_BASE=/forma/` for an
 app built with that base. The fixture uses `app/linefield/` by default.
 To test another published bake, set `LINEFIELD_DOWNLOADS_DIR` to the
 directory containing `funnel.html`.
+
+For a release candidate, run `node e2e/verify-linefield-refresh.mjs` to
+check that a stale, missing or swapped file leaves the offline copies
+untouched. Use `FORMA_LINEFIELD=vendored npm run build` to test those
+copies before Linefield publishes them. The composed scene check opens
+Riding the Current from disk twice with reduced motion on and compares
+the actual Flow Field strokes. After both releases, repeat with the
+standard build to verify the published drawings.
 
 `check:bundle` measures the homepage, editor and the optional context snapshot
 and HTML export chunks. Each has its own size limit. Together they must fit

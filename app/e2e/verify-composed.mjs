@@ -258,6 +258,28 @@ try {
     check(saved.name + ' works offline', s.members === 'forma,linefield' && s.mode === cursor && !requests.length);
     await offline.close();
   }
+  // A paused background must reopen with its marks in the same places.
+  // Compare only the drawing, so WebGL shading cannot hide a changed path.
+  const repeat = await ctx.newPage();
+  await repeat.setViewportSize({ width: 390, height: 844 });
+  await repeat.emulateMedia({ reducedMotion: 'reduce' });
+  async function opening() {
+    await repeat.goto(riding.url);
+    await ready(repeat);
+    return repeat.locator('#canvas').evaluate(async (canvas) => {
+      await new Promise(requestAnimationFrame);
+      const ctx = canvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const ink = data.some((value, i) => i % 4 === 0 && value > 30);
+      return ink ? canvas.toDataURL() : null;
+    });
+  }
+  const first = await opening();
+  await repeat.goto('about:blank');
+  const second = await opening();
+  check('Riding the Current reopens on the same Flow Field strokes offline', !!first && first === second && !requests.length);
+  await repeat.close();
+
   const metalTab = await ctx.newPage();
   await metalTab.emulateMedia({ reducedMotion: 'reduce' });
   await metalTab.setViewportSize({ width: 640, height: 440 });
