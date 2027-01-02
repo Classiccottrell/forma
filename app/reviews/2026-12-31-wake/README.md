@@ -123,12 +123,12 @@ pins its bytes separately from the existing current contract. The offline
 copies of Funnel, Grain Field and Flow Field come from the combined
 [Linefield export changes](https://github.com/Classiccottrell/linefield/pull/47)
 and [repeatable openings](https://github.com/Classiccottrell/linefield/pull/51).
-The three files total 116,112 bytes. They keep the same starting values
+The three files total 107,362 bytes. They keep the same starting values
 and remember an explicit pause across system motion changes. Open a
 saved **Riding the Current** twice with reduced motion on. The same
 Flow Field strokes should meet the object on both visits.
 
-To reproduce this set, use Linefield tree `be35223a27daf6aed9f5c2697e7d040fb64e89ca`
+To reproduce this set, use Linefield tree `365b46e394a6b34e36c7701c6a76484d070707d5`
 from the five reviews (#47 through #51). From `app/`, after building the
 Forma library, check the files without changing them.
 
@@ -143,9 +143,9 @@ compares the three published downloads to the files here.
 | File | SHA-256 |
 | --- | --- |
 | [current-wake.js](../../../src/bridge/current-wake.js) | `6f33b8b841e9e01a5b3ba2c9fd87103dbf8d4286d42d16bb7c266f4983ca5a84` |
-| [Flow Field](../../linefield/flow-field.html) | `5c8ae58de2cb4c649dd8fbf7b57e23f5e757ca73e999deb00c6dc8b4354f4023` |
-| [Funnel](../../linefield/funnel.html) | `cffde7d1f0862b11d0b169101833da489e666f34b5e45143129aaf866eca656b` |
-| [Grain Field](../../linefield/grain-field.html) | `a99cafd696e12f5806c5c702b5913f6736aa99624861643843054991e53d0a90` |
+| [Flow Field](../../linefield/flow-field.html) | `7e896f50e41235e81a82ba8fe9df8f5074fed1c7a4777c95a82479fc24cd4e54` |
+| [Funnel](../../linefield/funnel.html) | `5836432bf393f91434a83118731d933fcd1e958f49c9851ad470e969f6f9aef3` |
+| [Grain Field](../../linefield/grain-field.html) | `855286dcf00b8fae207dc8514ab5e7549253b84011b656339829d3e7d8c1cc6a` |
 
 Follow the [release checks](../../README.md#release-checks). To test the
 reviewed backgrounds before the drawings go live, build the app with

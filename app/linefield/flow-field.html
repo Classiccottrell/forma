@@ -9,15 +9,10 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0a0a0d; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
-  .lf-export-row { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 9999; }
-  .lf-export-row button { background: #222; color: #eee; border: 1px solid #444; border-radius: 4px;
-    padding: 4px 8px; font: 11px -apple-system, sans-serif; cursor: pointer; }
 </style>
 </head>
 <body>
 <main><canvas id="canvas" width="1280" height="800"></canvas></main>
-
-
 
 
 
@@ -32,23 +27,6 @@ function frameOffset(values, width, height) {
     dx: width * (values.offsetX || 0) / 100,
     dy: height * (values.offsetY || 0) / 100,
   };
-}
-
-// The two renderers with precomputed pixel buffers can show the current
-// frame under the pointer while they prepare the newly exposed area.
-function isReframing(canvas) {
-  return canvas.hasAttribute('data-lf-moving');
-}
-
-function presentFrame(ctx, image, values, origin) {
-  const target = frameOffset(values, image.width, image.height);
-  const dx = Math.round(target.dx - origin.dx), dy = Math.round(target.dy - origin.dy);
-  if (dx || dy) {
-    ctx.fillStyle = values.invert ? '#f2f2f4' : '#0a0a0d';
-    ctx.fillRect(0, 0, image.width, image.height);
-  }
-  ctx.putImageData(image, dx, dy);
-  return { dx, dy };
 }
 
 
@@ -193,14 +171,6 @@ function hslToRgb(h, s, l) {
   const b = hue2rgb(p, q, h - 1 / 3);
 
   return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
-}
-
-function hueShift(h, degrees) {
-  return ((h + degrees) % 360 + 360) % 360;
-}
-
-function invertRgb(r, g, b) {
-  return [255 - r, 255 - g, 255 - b];
 }
 
 // The shared 0-1 ramp position -> {h, s} for a piece's two-stop palette.
@@ -1020,16 +990,4 @@ function createResizeBatcher(container, onResize, maxDPR = 2) {
   });
   loop.start();
 
-  document.getElementById('btn-png-2x')?.addEventListener('click', () => exportPng(canvas, { multiplier: 2 }));
-  document.getElementById('btn-png-4x')?.addEventListener('click', () => exportPng(canvas, { multiplier: 4 }));
-  document.getElementById('btn-svg')?.addEventListener('click', () => exportSvg(paths, { width: canvas.width, height: canvas.height, translate: placement }));
-  document.getElementById('btn-baked')?.addEventListener('click', () => {
-    bakeHtml({ sourceHtml: document.documentElement.outerHTML, values: panel.values }).catch((err) => console.error('bakeHtml failed', err));
-  });
-  document.getElementById('btn-source')?.addEventListener('click', () => {
-    exportSource().catch((err) => console.error('exportSource failed', err));
-  });
-  document.getElementById('btn-prompt')?.addEventListener('click', () => {
-    describeForAI({ pieceName: PIECE_ID, values: panel.values });
-  });
 </script></body></html>

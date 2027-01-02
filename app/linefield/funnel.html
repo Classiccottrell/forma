@@ -9,15 +9,10 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0a0a0d; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
-  .lf-export-row { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; z-index: 9999; }
-  .lf-export-row button { background: #222; color: #eee; border: 1px solid #444; border-radius: 4px;
-    padding: 4px 8px; font: 11px -apple-system, sans-serif; cursor: pointer; }
 </style>
 </head>
 <body>
 <main><canvas id="canvas" width="1280" height="800"></canvas></main>
-
-
 
 
 
@@ -32,23 +27,6 @@ function frameOffset(values, width, height) {
     dx: width * (values.offsetX || 0) / 100,
     dy: height * (values.offsetY || 0) / 100,
   };
-}
-
-// The two renderers with precomputed pixel buffers can show the current
-// frame under the pointer while they prepare the newly exposed area.
-function isReframing(canvas) {
-  return canvas.hasAttribute('data-lf-moving');
-}
-
-function presentFrame(ctx, image, values, origin) {
-  const target = frameOffset(values, image.width, image.height);
-  const dx = Math.round(target.dx - origin.dx), dy = Math.round(target.dy - origin.dy);
-  if (dx || dy) {
-    ctx.fillStyle = values.invert ? '#f2f2f4' : '#0a0a0d';
-    ctx.fillRect(0, 0, image.width, image.height);
-  }
-  ctx.putImageData(image, dx, dy);
-  return { dx, dy };
 }
 
 
@@ -182,14 +160,6 @@ function hslToRgb(h, s, l) {
   return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
 }
 
-function hueShift(h, degrees) {
-  return ((h + degrees) % 360 + 360) % 360;
-}
-
-function invertRgb(r, g, b) {
-  return [255 - r, 255 - g, 255 - b];
-}
-
 // The shared 0-1 ramp position -> {h, s} for a piece's two-stop palette.
 // Solid mode ignores `f` and always returns stop A; gradient mode lerps hue
 // between the two stops exactly as every piece's own per-element interpolation
@@ -273,86 +243,7 @@ function createCamera({ tilt = 0, yaw = 0, roll = 0, fov = 600, cx = 0, cy = 0 }
 }
 
 
-// --- inlined: ../../shared/pointer.js ---
-// shared/pointer.js
-// Tracks the cursor relative to one canvas. A leaf module: no imports, no
-// state beyond its own listeners.
-
-function createPointer({ canvas, enabled = true }) {
-  const p = {
-    x: 0, y: 0, nx: 0, ny: 0, vx: 0, vy: 0,
-    active: false, influence: 0,
-  };
-
-  let lastX = 0, lastY = 0, lastT = 0;
-
-  function onMove(e) {
-    const r = canvas.getBoundingClientRect();
-    const x = (e.clientX - r.left) * (canvas.width / r.width);
-    const y = (e.clientY - r.top) * (canvas.height / r.height);
-    const t = performance.now();
-    const dt = lastT ? Math.max((t - lastT) / 1000, 1 / 240) : 0;
-    if (dt) { p.vx = (x - lastX) / dt; p.vy = (y - lastY) / dt; }
-    p.x = x; p.y = y;
-    p.nx = (x / canvas.width) * 2 - 1;
-    p.ny = (y / canvas.height) * 2 - 1;
-    p.active = true;
-    lastX = x; lastY = y; lastT = t;
-  }
-  function onEnter() { p.active = true; }
-  function onLeave() { p.active = false; }
-
-  if (enabled) {
-    canvas.addEventListener('pointermove', onMove);
-    canvas.addEventListener('pointerenter', onEnter);
-    canvas.addEventListener('pointerleave', onLeave);
-  }
-
-  // Called once per frame by the piece. `influence` rises while the pointer
-  // is over the canvas and eases back to 0 when it leaves, so a piece never
-  // snaps as the cursor exits.
-  //
-  // It takes NO dt argument and keeps its own clock, deliberately. Influence
-  // is a UI-response quantity — how present the cursor is right now — not
-  // an animation quantity, so it should not track animation timing at all.
-  // Accepting a piece's dt would couple the two regardless of how that
-  // piece happens to apply values.speed downstream; keeping its own clock
-  // keeps cursor response independent of any piece's animation rate,
-  // including at Speed 0.
-  //
-  // performance.now() is safe under the deterministic harness: it is not
-  // frozen, it is a controlled clock that stepFrames advances 16ms per frame,
-  // so influence rises normally during an audit and two runs stay identical.
-  let stepT = 0;
-  p.step = () => {
-    const now = performance.now();
-    const dt = stepT ? Math.min((now - stepT) / 1000, 0.1) : 0;
-    stepT = now;
-    if (!dt) return;
-    const target = p.active ? 1 : 0;
-    const rate = p.active ? 6 : 2.5;
-    p.influence += (target - p.influence) * Math.min(rate * dt, 1);
-    const decay = Math.exp(-4 * dt);
-    p.vx *= decay; p.vy *= decay;
-  };
-
-  // 0..1 proximity of a canvas point to the pointer, for pieces that
-  // modulate locally rather than globally.
-  p.falloff = (x, y, radius) => {
-    if (!radius) return 0;
-    const d = Math.hypot(x - p.x, y - p.y);
-    return Math.max(0, 1 - d / radius);
-  };
-
-  p.destroy = () => {
-    canvas.removeEventListener('pointermove', onMove);
-    canvas.removeEventListener('pointerenter', onEnter);
-    canvas.removeEventListener('pointerleave', onLeave);
-  };
-
-  return p;
-}
-
+// --- inlined: ../../shared/orbit.js ---
 // Stateless delta emitter: holds no pitch/yaw of its own. Each drag move
 // calls onOrbit(dPitchRad, dYawRad) with the frame's delta only; the caller
 // (a piece, via panel.setValue) owns where that delta lands, so the panel's
@@ -1008,17 +899,4 @@ function createCompanion({ canvas }) {
   });
   loop.start();
 
-  document.getElementById('btn-png-2x')?.addEventListener('click', () => exportPng(canvas, { multiplier: 2 }));
-  document.getElementById('btn-png-4x')?.addEventListener('click', () => exportPng(canvas, { multiplier: 4 }));
-  document.getElementById('btn-svg')?.addEventListener('click', () => exportSvg(paths, { width: canvas.width, height: canvas.height }));
-  document.getElementById('btn-baked')?.addEventListener('click', () => {
-    bakeHtml({ sourceHtml: document.documentElement.outerHTML, values: panel.values })
-      .catch((err) => console.error('bakeHtml failed', err));
-  });
-  document.getElementById('btn-source')?.addEventListener('click', () => {
-    exportSource().catch((err) => console.error('exportSource failed', err));
-  });
-  document.getElementById('btn-prompt')?.addEventListener('click', () => {
-    describeForAI({ pieceName: PIECE_ID, values: panel.values });
-  });
 </script></body></html>
