@@ -10,13 +10,14 @@ const assetsDir = new URL('../dist/assets/', import.meta.url);
 // the commit that grows the chunk, never to make a failing check pass.
 //   home   = the entry chunk (index-*.js): the whole homepage, and the editor's runtime
 //   editor = the lazy App-*.js chunk the editor route loads on top of the entry
-// Saving a context preview loads the snapshot chunk. Keep the combined cap for all three.
+// Context snapshots and HTML export load on demand. Both count towards the combined cap.
 const chunks = [
   { name: 'home (entry)', match: /^index-.*\.js$/, jsBudget: 157_000, gzipBudget: 51_000 },
   { name: 'editor (lazy App)', match: /^App-.*\.js$/, jsBudget: 820_000, gzipBudget: 217_000 },
   { name: 'context snapshot', match: /^contextSnapshot-.*\.js$/, jsBudget: 2_500, gzipBudget: 1_300 },
+  { name: 'scene export', match: /^scenePage-.*\.js$/, jsBudget: 4_000, gzipBudget: 2_000 },
 ];
-const editorRoute = { name: 'editor with context snapshot', jsBudget: 975_000, gzipBudget: 270_000 };
+const editorRoute = { name: 'editor with snapshot and HTML export', jsBudget: 975_000, gzipBudget: 270_000 };
 
 let files;
 try {

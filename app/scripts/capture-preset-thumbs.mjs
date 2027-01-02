@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { currentPlayer, withPlayer, holdFrame } from './capture-ready.mjs';
 import { captureManifest, MANIFEST } from './preset-capture-manifest.mjs';
 
 const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,7 +17,9 @@ const dist = (file) => import(pathToFileURL(resolve(APP, '../dist', file)).href)
 const content = await dist('content/index.js');
 const { generateEmbedCode } = await dist('runtime/embed.js');
 const { fovForLens } = await dist('scene/framing.js');
+const { environmentRegistry } = await dist('registry/instances.js');
 content.registerAllContent();
+await currentPlayer(ORIGIN + '/embed/forma.js');
 
 const browser = await chromium.launch({
   channel: 'chrome', headless: true,
@@ -46,18 +49,25 @@ try {
       page.on('pageerror', error => errors.push(String(error)));
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       await page.goto(ORIGIN, { waitUntil: 'domcontentloaded' });
-      const shot = preset.tags?.includes('optics') && preset.shot;
+      // Use the same framing the editor offers under “Use its shot”.
+      // The generic close-up cuts off the pool in Water Study.
+      // A gas shot reserves room for the cloud to spread. At the first
+      // frame the grains are still together, so use a closer view.
+      const shot = preset.composition.matter?.form !== 'gas' && preset.shot;
       const snippet = generateEmbedCode(preset.composition, {
         libraryUrl: `${ORIGIN}/embed/forma.js`,
         assetBase: `${ORIGIN}/`,
         height: '100vh',
         view: shot
-          ? { fov: fovForLens(shot.lensMm), azimuth: shot.azimuth, elevation: shot.elevation, anchor: shot.anchor, fill: shot.fill, shadow: { enabled: false, strength: 0, softness: 0 } }
+          ? {
+              fov: fovForLens(shot.lensMm), azimuth: shot.azimuth, elevation: shot.elevation,
+              anchor: shot.anchor, fill: shot.fill,
+              shadow: preset.tags?.includes('optics') ? { enabled: false, strength: 0, softness: 0 } : undefined,
+            }
           : { fill: 0.56, azimuth: 20, elevation: 8 },
       });
-      await page.setContent(`<!doctype html><html><body style="margin:0;background:#0c1019">${snippet}</body></html>`, { waitUntil: 'load' });
-      await page.waitForSelector('[data-forma-ready]', { state: 'attached', timeout: 90_000 });
-      await page.waitForTimeout(1800);
+      await page.setContent(`<!doctype html><html><body style="margin:0;background:#0c1019">${withPlayer(snippet)}</body></html>`, { waitUntil: 'load' });
+      await holdFrame(page, environmentRegistry.require(preset.composition.environmentId).hdrPath);
       if (errors.length) throw new Error(`${preset.id}: ${errors.join('; ')}`);
       await page.screenshot({ path: resolve(OUT, `${preset.id}.png`) });
       console.log(`captured ${preset.id}`);

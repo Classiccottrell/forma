@@ -16,9 +16,7 @@ export interface ViewportProps {
   /** Goes up each time turn or tilt is set, even to the value already stored. */
   poseRevision: number;
   onResetCamera(): void;
-  defaultAutoSpin?: boolean;
-  /** Auto-spin as degrees per second around the object (0 while off), for exports. */
-  onSpinChange?: (degreesPerSecond: number) => void;
+  onSpinChange(autoSpin: boolean, spinSpeed: number): void;
   previewMode?: 'object' | 'landing' | 'card' | 'mobile';
   previewCopy?: { eyebrow: string; headline: string; body: string; tone: 'light' | 'dark' };
   motionPaused?: boolean;
@@ -27,6 +25,8 @@ export interface ViewportProps {
 }
 
 export interface PresentationState {
+  autoSpin: boolean;
+  spinSpeed: number;
   fov: number;
   azimuth: number;
   elevation: number;
@@ -44,15 +44,14 @@ export interface PresentationState {
   move: CameraMove;
 }
 
-export const DEFAULT_PRESENTATION: PresentationState = { fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5, fill: 0.5, anchorX: 0.5, anchorY: 0.5, move: 'none' };
+export const DEFAULT_PRESENTATION: PresentationState = { autoSpin: false, spinSpeed: 2.2, fov: 50, azimuth: 0, elevation: 14, zoom: 1, backdrop: 'environment', floorShadow: true, shadowStrength: 0.45, shadowSoftness: 0.5, fill: 0.5, anchorX: 0.5, anchorY: 0.5, move: 'none' };
 
 /** Mounts the canvas host div, wires OrbitControls (pointer+touch) + auto-spin once
  * `scene` is ready. `prefers-reduced-motion` forces auto-spin off regardless of the
  * toggle state (roadmap §6). */
-export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, cameraRevision, poseRevision, onResetCamera, defaultAutoSpin = false, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
+export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId, presentation, cameraRevision, poseRevision, onResetCamera, onSpinChange, previewMode = 'object', previewCopy, motionPaused = false, onMotionPauseChange, onReplayMotion }: ViewportProps) {
   const reducedMotion = useReducedMotion();
-  const [autoSpin, setAutoSpin] = useState(() => defaultAutoSpin && !reducedMotion);
-  const [spinSpeed, setSpinSpeed] = useState(2.2);
+  const { autoSpin, spinSpeed } = presentation;
   const [snapshotPending, setSnapshotPending] = useState(false);
   const [snapshotStatus, setSnapshotStatus] = useState('');
   const [guides, setGuides] = useState(false);
@@ -62,11 +61,19 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const moveRef = useRef({ t: 0, at: AT_REST, held: false });
   useEffect(() => {
     if (!scene) return;
-    const controls = new OrbitControls(scene.camera, scene.renderer.domElement);
+    const canvas = scene.renderer.domElement;
+    const controls = new OrbitControls(scene.camera, canvas);
+    // OrbitControls owns the canvas. A native fling on release can eat
+    // the first tap on the panel toggle, even on a stationary page.
+    const stopFling = (e: TouchEvent) => {
+      if (e.touches.length === 1 && e.cancelable) e.preventDefault();
+    };
+    canvas.addEventListener('touchmove', stopFling, { passive: false });
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controlsRef.current = controls;
     return () => {
+      canvas.removeEventListener('touchmove', stopFling);
       controls.dispose();
       controlsRef.current = null;
     };
@@ -95,9 +102,9 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
   const fillRef = useRef(fill);
   fillRef.current = fill;
   const motionPausedRef = useRef(motionPaused);
-  motionPausedRef.current = motionPaused;
+  motionPausedRef.current = motionPaused || reducedMotion;
   useEffect(() => {
-    if (!scene || !scheduler || move === 'none' || reducedMotion) return;
+    if (!scene || !scheduler || move === 'none') return;
     const m = moveRef.current;
     const camera = scene.camera;
     const apply = (to: MoveOffset, step?: number) => {
@@ -140,7 +147,7 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       apply(AT_REST);
       userData.formaAtRest = previous;
     };
-  }, [scene, scheduler, move, reducedMotion, cameraRevision]);
+  }, [scene, scheduler, move, cameraRevision]);
 
   // Guides cover the visible area, so they follow the panel as it opens and closes.
   useEffect(() => {
@@ -185,12 +192,6 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
       if (scene.scene.background === null) scene.scene.background = environmentBackground;
     };
   }, [scene, environmentId, presentation.backdrop]);
-
-  // OrbitControls turns 2π/60 rad per second per unit of speed, decreasing the camera's
-  // azimuth: 6° per second per unit, negative.
-  useEffect(() => {
-    onSpinChange?.(autoSpin ? -6 * spinSpeed : 0);
-  }, [autoSpin, spinSpeed]);
 
   useEffect(() => {
     const controls = controlsRef.current;
@@ -275,7 +276,8 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
         <button
           type="button"
           className={`btn${autoSpin ? ' toggle-on' : ''}`}
-          onClick={() => setAutoSpin((v) => !v)}
+          onClick={() => onSpinChange(!autoSpin, spinSpeed)}
+          aria-pressed={autoSpin}
           disabled={reducedMotion}
           title={reducedMotion ? 'Disabled — prefers-reduced-motion is on' : 'Toggle auto-spin'}
           data-testid="auto-spin-toggle"
@@ -290,12 +292,12 @@ export function Viewport({ hostRef, scene, scheduler, contextLost, environmentId
           <input
             id="spin-speed"
             type="range"
-            min="0"
-            max="5"
+            min="-10"
+            max="10"
             step="0.1"
             value={spinSpeed}
             aria-label="Auto-spin speed"
-            onChange={(e) => setSpinSpeed(Number(e.target.value))}
+            onChange={(e) => onSpinChange(autoSpin, Number(e.target.value))}
           />
         </label>
         <button

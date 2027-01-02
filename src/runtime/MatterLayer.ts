@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import {
   sampleMatter, seededRandom, createMatterUniforms, createMatterMaterial, FluidPass,
-  MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit, type MatterUniforms,
+  MatterCursor, MatterFlow, MATTER_GLSL, WAKE_TRAIL_LENGTH, pixelsPerUnit,
 } from 'cc-webgl/matter';
+import { GLASS_TRANSMISSION } from '../scene/reflections.js';
+import { DEFAULT_SUBJECT_RADIUS as FRAMED_RADIUS } from '../scene/framing.js';
 import type { MatterSettings } from '../types.js';
 
 /** Each Form as weights (Solid, Liquid, Gas). Matter eases between these, not along the
@@ -12,8 +14,6 @@ const FORMS = { solid: [1, 0, 0], liquid: [0, 1, 0], gas: [0, 0, 1] } as const;
 const DENSITY = { low: 25_000, medium: 60_000, high: 120_000 } as const;
 /** Gas draws this many times the chosen count, at a finer size. */
 const GAS_EXTRA = 1.6;
-/** World radius the runtime frames every shape to (see FormaRuntime.frameShape). */
-const FRAMED_RADIUS = 1.2;
 /** Liquid pools on this height in the shape's unit space; above the bottom of the view. */
 const FLOOR = -1.1;
 /** Seconds a Wake mark takes to heal. */
@@ -46,7 +46,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
  * or diffuse, drawn with cc-webgl/matter. Owned by FormaRuntime; inactive (nothing drawn,
  * nothing extra in the composer) while the composition has no `matter` settings. */
 export class MatterLayer {
-  readonly uniforms: MatterUniforms = createMatterUniforms();
+  readonly uniforms: ReturnType<typeof createMatterUniforms> = createMatterUniforms();
   private readonly points: THREE.Points;
   private readonly spriteMaterial: THREE.ShaderMaterial;
   private readonly fluid: FluidPass | null;
@@ -60,6 +60,7 @@ export class MatterLayer {
   private geometryVersion = 0;
   private resampleAt = 0;
   private formW: number[] = [1, 0, 0];
+  private lastForm: MatterSettings['form'] | null = null;
   private disperseNow = 0;
   private loopT = 0;
   private elapsed = 0;
@@ -69,7 +70,7 @@ export class MatterLayer {
   private pointerActive = false;
   private readonly screenCentre = new THREE.Vector3();
   private readonly trail: { x: number; y: number; born: number }[] = [];
-  private readonly reducedMotion: boolean;
+  private readonly motionPreference = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private readonly size = new THREE.Vector2();
   private flow: MatterFlow | null = null;
   private flowFn: FlowSampler | null = null;
@@ -95,14 +96,12 @@ export class MatterLayer {
     this.uniforms.uSize.value = 0.022 * FRAMED_RADIUS;
     if (composer && camera instanceof THREE.PerspectiveCamera) {
       this.fluid = new FluidPass(camera, this.uniforms);
-      this.fluid.liquidUniforms.uRadius.value = 0.062 * FRAMED_RADIUS;
       this.fluid.enabled = false;
       composer.insertPass(this.fluid, 1); // straight after the scene render, before effects
       ensureOutputPassLast?.();
     } else {
       this.fluid = null;
     }
-    this.reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   get active(): boolean {
@@ -118,11 +117,17 @@ export class MatterLayer {
     const bs = geometry.boundingSphere!;
     this.crack.uCenter.value.copy(bs.center);
     this.crack.uRadiusInv.value = bs.radius > 0 ? 1 / bs.radius : 1;
+    // Measure the tube in the same unit sphere as its particles. Recalculate
+    // when a live edit changes its thickness or the size of the whole shape.
+    this.uniforms.uStrandWeight.value = typeof params.tube === 'number'
+      ? 1 - THREE.MathUtils.smoothstep(params.tube * this.crack.uRadiusInv.value, 0.09, 0.27) : 0;
     // A new shape resamples now; edits to the same shape wait for the edit to settle.
     this.resampleAt = changed ? 0 : performance.now() + 150;
   }
 
-  /** Adds the crack-away and cursor holes to a mesh material. Idempotent per material. */
+  /** Preserve reflections on transparent glass. For each material, crack
+   * away opaque patches as the solid breaks up. Scatter and Wake open
+   * holes, while Push, Attract and Vortex loosen the surface locally. */
   patchMaterial(material: THREE.Material): void {
     const tagged = material as THREE.Material & { __formaMatter?: true };
     if (tagged.__formaMatter) return;
@@ -142,16 +147,15 @@ export class MatterLayer {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vMatterObj;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatterObj = position;');
-      shader.fragmentShader = shader.fragmentShader.replace(/void main\(\)\s*\{/, `
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <transmission_fragment>', GLASS_TRANSMISSION)
+        .replace(/void main\(\)\s*\{/, `
 uniform float uBreak, uAspect, uPush, uStrength, uReachK, uRadiusInv; uniform int uHoleMode; uniform vec2 uBuf, uPointer;
 uniform vec3 uTrail[${WAKE_TRAIL_LENGTH}], uCenter; varying vec3 vMatterObj;
 ${MATTER_GLSL}
 float matterHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main() {
-  // Breaking: the surface stays opaque but cracks away in ragged patches (never a
-  // see-through shell with the particle form inside it).
   if(uBreak>0.){ vec3 q=(vMatterObj-uCenter)*uRadiusInv; float k=snoise(q*2.3)*.5+.5+snoise(q*7.5)*.12; if(k<uBreak) discard; }
-  // Cursor holes: Push/Attract/Vortex loosen a little; Scatter and Wake open it.
   if(uHoleMode>0){
     vec2 ndc=gl_FragCoord.xy/uBuf*2.-1.; float h=0.;
     if(uHoleMode<=4) h=reachAt(ndc,uPointer,uAspect,uReachK)*uPush*(uHoleMode==4?1.:.45);
@@ -252,8 +256,13 @@ void main() {
   }
 
   /** Scroll progress through the host element, 0 (just entering) .. 1 (leaving). */
-  setScroll(progress: number): void {
+  setScroll(progress: number, immediate = false): void {
     this.scroll = clamp01(Number.isFinite(progress) ? progress : 0);
+    if (immediate) this.triggerNow = this.scrollTarget();
+  }
+
+  private scrollTarget(): number {
+    return ease(clamp01(1 - Math.abs(this.scroll - 0.5) * 2.4));
   }
 
   /** 0..1: the current trigger value (Loop, Hover, Enter or Scroll), eased. */
@@ -273,7 +282,7 @@ void main() {
   }
 
   /** Per frame, before rendering. `dt` and `elapsed` in seconds. */
-  update(dt: number, elapsed: number): void {
+  update(dt: number, elapsed: number, useMotionPose = false): void {
     this.elapsed = elapsed;
     const s = this.settings;
     if (!s || !this.source) return;
@@ -283,7 +292,10 @@ void main() {
     // The trigger, 0..1: a 9 s breathe, the pointer's distance from the object's centre on
     // screen (not the canvas centre: framing can shift it clear of a panel), the pointer
     // being over the canvas at all, or scroll progress. Reduced motion holds it at rest.
-    const triggered = s.motion !== 'manual' && !this.reducedMotion;
+    // Read the live value. A scene opened under reduced motion can
+    // resume on this same runtime without rebuilding the particle system.
+    const reducedMotion = this.motionPreference?.matches && !useMotionPose;
+    const triggered = s.motion !== 'manual' && !reducedMotion;
     if (!triggered) {
       this.triggerNow = 0;
     } else if (s.motion === 'loop') {
@@ -299,7 +311,7 @@ void main() {
         target = this.pointerActive ? 1 : 0;
       } else {
         // Scroll: apart in the middle of the pass, together as it enters and leaves.
-        target = ease(clamp01(1 - Math.abs(this.scroll - 0.5) * 2.4));
+        target = this.scrollTarget();
       }
       this.triggerNow += (target - this.triggerNow) * Math.min(1, dt * (s.motion === 'scroll' ? 6 : 2.2));
     }
@@ -309,7 +321,12 @@ void main() {
     // panel ease here, weight by weight, so Solid to Gas never passes through Liquid.
     const t = drivesForm ? this.triggerNow : 1;
     const to = FORMS[s.form].map((e, i) => e * t + (i ? 0 : 1 - t));
-    this.formW = this.formW.map((v, i) => drivesForm ? to[i]! : v + (to[i]! - v) * Math.min(1, dt * 3));
+    // On a still there is no later tick to ease toward a newly selected form.
+    // Keep a transition already in progress where the viewer paused it.
+    const changed = this.lastForm !== s.form;
+    this.lastForm = drivesForm ? null : s.form;
+    this.formW = drivesForm || (changed && dt === 0) ? to :
+      this.formW.map((v, i) => v + (to[i]! - v) * Math.min(1, dt * 3));
     if (this.formW.every((v, i) => Math.abs(to[i]! - v) < 0.01)) this.formW = to; // arrive exactly: a sliver of Liquid would leave its surface on
     const [solid, liquid, gas] = this.formW as [number, number, number];
     const d = this.disperseNow;
@@ -320,17 +337,19 @@ void main() {
     u.uPixelRatio.value = this.renderer.getPixelRatio();
     u.uAspect.value = this.size.x / Math.max(this.size.y, 1);
     this.renderer.getDrawingBufferSize(this.crack.uBuf.value);
-    u.uTime.value = this.reducedMotion ? 0 : elapsed;
+    u.uTime.value = reducedMotion ? 0 : elapsed;
     u.uForm.value.set(solid, liquid, gas, 1);
     // Gas should still read as the chosen object through the middle of a
     // transition. The particle shader's outward spread is strong enough that
     // a linear Disperse value turns every shape into the same full-frame haze
     // around 0.5. Delay only its *visual* spread; the authored value, trigger,
     // page-current state and the fully dispersed end state stay unchanged.
-    u.uDisperse.value = d * (1 - gas) + d * d * gas;
+    // Give narrower turns more time to separate before the gas fills the gaps.
+    const thin = u.uStrandWeight.value;
+    u.uDisperse.value = d * (1 - gas) + d * d * gas * (1 - (1 - d) * thin);
     u.uPointer.value.copy(this.pointer);
-    u.uPush.value += ((this.pointerActive && !this.reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
-    const cursor = this.reducedMotion ? 'off' : s.cursor;
+    u.uPush.value += ((this.pointerActive && !reducedMotion ? 1 : 0) - u.uPush.value) * Math.min(1, dt * 4);
+    const cursor = reducedMotion ? 'off' : s.cursor;
     u.uMode.value = MatterCursor[cursor];
     this.crack.uHoleMode.value = cursor === 'off' ? 0 : MatterCursor[cursor] + 1;
     for (let i = 0; i < WAKE_TRAIL_LENGTH; i++) {
@@ -340,7 +359,7 @@ void main() {
     }
 
     // The page's flow, eased in and out so it never snaps.
-    const wantFlow = this.flowFn && !this.reducedMotion ? this.flowGain : 0;
+    const wantFlow = this.flowFn && !reducedMotion ? this.flowGain : 0;
     u.uFlowGain.value += (wantFlow - u.uFlowGain.value) * Math.min(1, dt * 2);
     if (u.uFlowGain.value < 1e-3 && wantFlow === 0) u.uFlowGain.value = 0;
     if (this.flowFn && wantFlow > 0) {
@@ -355,11 +374,20 @@ void main() {
     const density = DENSITY[s.density];
     const drawn = Math.round(density * (1 + (GAS_EXTRA - 1) * gas));
     this.points.geometry.setDrawRange(0, drawn);
-    this.points.visible = !this.fluid || liquid < 0.995;
+    // An intact surface needs no additive sprites. Fade their base
+    // opacity in as the first pieces break away, including a local
+    // pointer response. The newest Wake mark is the last to clear.
+    const local = cursor === 'off' ? 0 : cursor === 'wake' ? u.uTrail.value[0]!.z : u.uPush.value;
+    const release = Math.min(1, 12 * (1 - solid + d + local * s.strength));
+    this.points.visible = release > 0.001 && (!this.fluid || liquid < 0.995);
     const gain = Math.sqrt(25_000 / drawn);
-    u.uOpacity.value = gain * (0.035 + 0.2 * Math.max(Math.min(1, d * 2.5), gas * 0.8)) * (1 + gas * d * 0.5);
+    u.uOpacity.value = gain * (0.035 * release + 0.2 * Math.max(Math.min(1, d * 2.5), gas * 0.8)) * (1 + gas * d * 0.5);
     if (this.fluid) {
       this.fluid.enabled = liquid > 0.01;
+      // Match the strand while its turns are separate, then expand each
+      // particle to the normal size as the liquid gathers in the pool.
+      const hold = thin * (1 - THREE.MathUtils.smoothstep(d, 0.39, 0.64));
+      this.fluid.liquidUniforms.uRadius.value = (0.062 - 0.037 * hold * hold) * FRAMED_RADIUS;
       this.fluid.mix = liquid;
       this.fluid.time = u.uTime.value;
       this.fluid.shimmer = liquid * Math.sin(Math.PI * d);
@@ -384,6 +412,8 @@ void main() {
   get liquidAmount(): number {
     return this.settings ? this.formW[1]! : 0;
   }
+
+  get liquidDisperse(): number { return this.uniforms.uDisperse.value; }
 
   get poolFloor(): number { return FLOOR * FRAMED_RADIUS; }
 

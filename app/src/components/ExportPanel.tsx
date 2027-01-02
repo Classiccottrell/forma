@@ -1,37 +1,34 @@
 import { useRef, useState } from 'react';
-import { bakeJoinsCurrent, composeScene, deserializeComposition, exportPNG, generateEmbedCode, generateStandaloneHtml, serializeComposition, type Composition, type EmbedOptions, type EmbedView, type FormaScene } from 'forma';
-import { composedScenes, LINEFIELD_PIECES, type LinefieldPiece } from 'forma/content';
+import { deserializeComposition, exportPNG, generateEmbedCode, serializeComposition, type Composition, type FormaScene } from 'forma';
+import { scenes } from 'virtual:forma-scenes';
+import { LINEFIELD_PIECES, type ComposedScene, type LinefieldPiece } from 'forma/content';
 import type { PresentationState } from './Viewport';
 import { currentView, sceneLink } from '../sceneLink';
-import { EDITOR_PATH } from '../base';
+import { BASE_URL, EDITOR_PATH } from '../base';
 import { download } from '../download';
 
 export interface ExportPanelProps {
   scene: FormaScene | null;
   composition: Composition;
   presentation: PresentationState;
-  /** Auto-spin as degrees per second (0 off). */
-  spin: number;
   onImportComposition(composition: Composition): void;
 }
 
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const HEIGHTS = [['480px', '480 px'], ['640px', '640 px'], ['100vh', 'Full screen']] as const;
-const SCALES = [1, 2, 4] as const;
+const SCALES = [[1, '1×'], [2, '2×'], [4, '4×']] as const;
 /** The editor's Gradient backdrop, reproduced behind a transparent embed. */
 const GRADIENT_BACKDROP = 'linear-gradient(180deg,#202634,#7b7088 58%,#d49a7f)';
 
 /** Where the hosted bundle and assets live: next to this app, wherever it is deployed. */
-function hosted(): Pick<EmbedOptions, 'libraryUrl' | 'assetBase'> {
+function hosted() {
   return {
     libraryUrl: new URL(`embed/forma.v${__FORMA_VERSION__}.js`, document.baseURI).href,
     assetBase: new URL('./', document.baseURI).href,
   };
 }
 
-/** Where linefield's baked pieces are published. A composed scene is built on one. */
-const LINEFIELD_DOWNLOADS = (import.meta.env.VITE_LINEFIELD_DOWNLOADS as string | undefined) ?? 'https://classiccottrell.github.io/linefield/downloads/';
-const PIECES = Object.entries(LINEFIELD_PIECES) as [LinefieldPiece, (typeof LINEFIELD_PIECES)[LinefieldPiece]][];
+const PIECES = Object.entries(LINEFIELD_PIECES).map(([key, info]) => [key as LinefieldPiece, info.title] as const);
 
 async function copy(text: string): Promise<boolean> {
   try {
@@ -42,23 +39,41 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
+function ExportChoices<T extends string | number>({ label, options, value, select }: {
+  label: string;
+  options: readonly (readonly [T, string])[];
+  value: T;
+  select(value: NoInfer<T>): void;
+}) {
+  return (
+    <div className="filter-tabs" role="radiogroup" aria-label={label}>
+      {options.map(([id, text]) => (
+        <label key={id}>
+          <input type="radio" name={label} value={id} checked={id === value} onChange={() => select(id)} />
+          {text}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 /** Export: embed code (hosted bundle), a standalone HTML page (bundle inlined), PNG at
  * 1×/2×/4×, a link to the exact scene, and composition JSON in and out. */
-export function ExportPanel({ scene, composition, presentation, spin, onImportComposition }: ExportPanelProps) {
+export function ExportPanel({ scene, composition, presentation, onImportComposition }: ExportPanelProps) {
   const [height, setHeight] = useState<(typeof HEIGHTS)[number][0]>('480px');
   const [width, setWidth] = useState(1024);
   const [pngHeight, setPngHeight] = useState(1024);
-  const [scale, setScale] = useState<(typeof SCALES)[number]>(2);
+  const [scale, setScale] = useState<(typeof SCALES)[number][0]>(2);
   const [transparent, setTransparent] = useState(true);
-  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
+  const [status, setStatus] = useState<{ text: string; error?: boolean; paired?: boolean } | null>(null);
   const [output, setOutput] = useState('');
   const [piece, setPiece] = useState<LinefieldPiece>('flow-field');
   const importInputRef = useRef<HTMLInputElement>(null);
   const maxSide = scene?.renderer.capabilities.maxTextureSize ?? 4096;
 
-  const embedOptions = (): EmbedOptions => ({
+  const embedOptions = () => ({
     ...hosted(),
-    view: currentView(scene, presentation, spin),
+    view: currentView(scene, presentation),
     height,
   });
   const background = presentation.backdrop === 'gradient' ? GRADIENT_BACKDROP : undefined;
@@ -67,71 +82,35 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
     return background ? code.replace('height:', `background:${GRADIENT_BACKDROP};height:`) : code;
   };
 
-  async function standalonePage(): Promise<string> {
-    const library = await fetch(hosted().libraryUrl!).then((r) => {
-      if (!r.ok) throw new Error(`could not load the embed bundle (${r.status})`);
-      return r.text();
-    });
-    const page = generateStandaloneHtml(composition, { ...embedOptions(), height: '100vh', inlineLibrary: library, title: 'Forma scene' });
-    return background ? page.replace('height:100vh', `background:${GRADIENT_BACKDROP};height:100vh`) : page;
-  }
-
-  /** One page: a linefield piece as the background and a Forma object over it, the
-   * bundle pasted in. `showcase` picks one of the built-in composed scenes; otherwise it
-   * is the scene in the editor, placed where the chosen piece keeps its focus. */
-  async function composedPage(showcase?: string): Promise<{ html: string; reacts: boolean; name: string }> {
-    const show = showcase ? composedScenes().find((s) => s.id === showcase) : undefined;
-    const slug = show?.piece ?? piece;
-    const spot = LINEFIELD_PIECES[slug];
-    const [bake, library] = await Promise.all([
-      fetch(new URL(`${slug}.html`, LINEFIELD_DOWNLOADS)).then((r) => {
-        if (!r.ok) throw new Error(`could not load the linefield piece (${r.status})`);
-        return r.text();
-      }),
-      fetch(hosted().libraryUrl!).then((r) => {
-        if (!r.ok) throw new Error(`could not load the embed bundle (${r.status})`);
-        return r.text();
-      }),
-    ]);
-    const view: EmbedView = show ? show.view : { ...currentView(scene, presentation, spin), anchor: spot.anchor, fill: spot.fill };
-    const html = composeScene(bake, show?.composition ?? composition, {
-      ...hosted(),
-      view,
-      linefield: show?.linefield,
-      flowGain: show?.flowGain ?? spot.flowGain,
-      inlineLibrary: library,
-      title: show?.name ?? `Forma on ${spot.title}`,
-    });
-    return { html, reacts: bakeJoinsCurrent(bake), name: show?.id ?? `forma-on-${slug}` };
-  }
-  const composedNote = (reacts: boolean) => (reacts ? '' : ' This linefield build is older than the bridge, so the two won\'t react to each other yet.');
-
-  async function handleComposedDownload() {
-    setStatus({ text: 'Building the page…' });
-    try {
-      const page = await composedPage();
-      download(new Blob([page.html], { type: 'text/html' }), `${page.name}.html`);
-      setStatus({ text: `Downloaded ${page.name}.html: the background and the object in one file.${composedNote(page.reacts)}` });
-    } catch (err) {
-      setStatus({ text: `Download failed: ${(err as Error).message}`, error: true });
-    }
-  }
-
-  async function handleComposedPreview(showcase?: string) {
-    const tab = window.open('', '_blank');
-    if (!tab) {
-      setStatus({ text: 'Preview was blocked. Allow pop-ups for this site, or use Download HTML.', error: true });
+  /** Build the page once for preview or download. A pairing uses either
+   * the current work on the selected field, or a complete showcase scene. */
+  async function exportPage(action: 'Preview' | 'Download', pair?: 'editor' | ComposedScene) {
+    const notify = (text: string, error = false) => setStatus({ text, error, paired: !!pair });
+    // Must happen inside the click, before any fetch, to avoid popup blockers.
+    const tab = action === 'Preview' ? window.open('', '_blank') : null;
+    if (!tab && action === 'Preview') {
+      notify('Allow pop-ups to preview, or use Download HTML.', true);
       return;
     }
+    notify('Building the page…');
     try {
-      const page = await composedPage(showcase);
-      const url = URL.createObjectURL(new Blob([page.html], { type: 'text/html' }));
-      tab.location.href = url;
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setStatus({ text: `Preview opened in a new tab.${composedNote(page.reacts)}` });
+      const options = embedOptions();
+      const { buildPage } = await import('../scenePage');
+      const { html, name, snapshot } = await buildPage(composition, options, piece, background, pair);
+      const blob = new Blob([html], { type: 'text/html' });
+      const note = snapshot ? ' Used the drawing saved with this version of Forma.' : '';
+      if (tab) {
+        const url = URL.createObjectURL(blob);
+        tab.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        notify('Preview opened in a new tab.' + note);
+      } else {
+        download(blob, name);
+        notify(`Downloaded ${name}.${pair ? ' Both layers are in one file.' : ''}${note}`);
+      }
     } catch (err) {
-      tab.close();
-      setStatus({ text: `Preview failed: ${(err as Error).message}`, error: true });
+      tab?.close();
+      notify(`${action} failed. ${(err as Error).message}`, true);
     }
   }
 
@@ -141,37 +120,9 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
     setStatus({ text: (await copy(code)) ? 'Embed code copied. Paste it into any page.' : 'Embed code below. Select it and copy.' });
   }
 
-  async function handleDownloadHtml() {
-    setStatus({ text: 'Building the page…' });
-    try {
-      download(new Blob([await standalonePage()], { type: 'text/html' }), 'forma-scene.html');
-      setStatus({ text: 'Downloaded forma-scene.html. It opens on its own, no server needed.' });
-    } catch (err) {
-      setStatus({ text: `Download failed: ${(err as Error).message}`, error: true });
-    }
-  }
-
-  async function handlePreview() {
-    // Opened first, inside the click, or popup blockers stop it.
-    const tab = window.open('', '_blank');
-    if (!tab) {
-      setStatus({ text: 'Preview was blocked. Allow pop-ups for this site, or use Download HTML.', error: true });
-      return;
-    }
-    try {
-      const url = URL.createObjectURL(new Blob([await standalonePage()], { type: 'text/html' }));
-      tab.location.href = url;
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setStatus({ text: 'Preview opened in a new tab.' });
-    } catch (err) {
-      tab.close();
-      setStatus({ text: `Preview failed: ${(err as Error).message}`, error: true });
-    }
-  }
-
   async function handleCopyLink() {
     const editorUrl = new URL(EDITOR_PATH, window.location.origin).href;
-    const link = sceneLink(editorUrl, composition, currentView(scene, presentation, spin));
+    const link = sceneLink(editorUrl, composition, currentView(scene, presentation));
     setOutput(link);
     setStatus({ text: (await copy(link)) ? 'Scene link copied. It opens this exact scene in the editor.' : 'Scene link below. Select it and copy.' });
   }
@@ -212,40 +163,45 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
     }
   }
 
+  const message = status && <div className={`status-message ${status.error ? '' : 'success'}`} data-kind={status.error ? 'error' : 'success'} role={status.error ? 'alert' : 'status'} aria-live="polite">{status.text}</div>;
   return (
-    <div className="section-body export-panel">
+    <div className="export-panel">
       <div className="export-group" role="group" aria-labelledby="export-embed-title">
         <div className="export-group-title" id="export-embed-title">Embed on a site</div>
-        <div className="filter-tabs" role="radiogroup" aria-label="Embed height">
-          {HEIGHTS.map(([value, label]) => (
-            <button key={value} type="button" role="radio" aria-checked={height === value} className={height === value ? 'active' : ''} onClick={() => setHeight(value)}>{label}</button>
-          ))}
-        </div>
+        <ExportChoices label="Embed height" options={HEIGHTS} value={height} select={setHeight} />
         <div className="export-buttons">
           <button type="button" className="btn primary" onClick={handleCopyCode} data-testid="copy-code-btn">Copy code</button>
-          <button type="button" className="btn" onClick={handleDownloadHtml} data-testid="download-html-btn">Download HTML</button>
-          <button type="button" className="btn" onClick={handlePreview} data-testid="preview-embed-btn">Preview</button>
+          <button type="button" className="btn" onClick={() => exportPage('Download')} data-testid="download-html-btn">Download HTML</button>
+          <button type="button" className="btn" onClick={() => exportPage('Preview')} data-testid="preview-embed-btn">Preview</button>
         </div>
-        <p className="field-help">Carries this view: camera angle, spin, backdrop and shadow. Animates, follows the pointer and scroll, and pauses when off-screen.</p>
+        <p className="field-help">Copy code uses the hosted player. Download HTML includes the player, lighting and textures for offline use.</p>
       </div>
 
       <div className="export-group" role="group" aria-labelledby="export-composed-title">
         <div className="export-group-title" id="export-composed-title">On a linefield background</div>
-        <div className="filter-tabs" role="radiogroup" aria-label="linefield piece">
-          {PIECES.map(([slug, info]) => (
-            <button key={slug} type="button" role="radio" aria-checked={piece === slug} className={piece === slug ? 'active' : ''} onClick={() => setPiece(slug)}>{info.title}</button>
-          ))}
-        </div>
+        <ExportChoices label="linefield piece" options={PIECES} value={piece} select={setPiece} />
         <div className="export-buttons">
-          <button type="button" className="btn primary" onClick={handleComposedDownload} data-testid="composed-download-btn">Download HTML</button>
-          <button type="button" className="btn" onClick={() => handleComposedPreview()} data-testid="composed-preview-btn">Preview</button>
+          <button type="button" className="btn primary" onClick={() => exportPage('Download', 'editor')} data-testid="composed-download-btn">Download HTML</button>
+          <button type="button" className="btn" onClick={() => exportPage('Preview', 'editor')} data-testid="composed-preview-btn">Preview</button>
         </div>
-        <p className="field-help">One file: the lines as the background, this object over them. With Matter on, what comes apart rides the lines' flow in their colour, and the lines make room for the object.</p>
-        <div className="export-buttons" aria-label="Showcase scenes">
-          {composedScenes().map((s) => (
-            <button key={s.id} type="button" className="btn" title={s.blurb} onClick={() => handleComposedPreview(s.id)} data-testid={`composed-scene-${s.id}`}>{s.name}</button>
+        <p className="field-help">With Matter on, particles follow the drawing. Choose Wake to leave a trail. Space pauses both layers.</p>
+        <div className="export-group-title" id="showcase-title">Try a finished scene</div>
+        <div className="paired-scenes" role="group" aria-labelledby="showcase-title">
+          {scenes.map((s) => (
+            <div key={s.id} className="paired-scene">
+              <button type="button" className="paired-preview" title={s.blurb} onClick={() => exportPage('Preview', s)} data-testid={`composed-scene-${s.id}`}>
+                <img src={`${BASE_URL}home/scene-${s.id}.jpg`} width="64" height="46" loading="lazy" alt="" />
+                <span>{s.name}<small>{s.pieceTitle} · {s.composition.matter?.cursor}</small><span className="sr-only">Preview in a new tab</span></span>
+              </button>
+              <button type="button" className="paired-save" aria-label={`Download ${s.name} HTML`} title="Download HTML" data-testid={`save-scene-${s.id}`} onClick={() => exportPage('Download', s)}>
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+                </svg>
+              </button>
+            </div>
           ))}
         </div>
+        {status?.paired && message}
       </div>
 
       <div className="export-group" role="group" aria-labelledby="export-image-title">
@@ -257,11 +213,7 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
           <label className="sr-only" htmlFor="export-height">Export height</label>
           <input id="export-height" type="number" aria-label="Export height" value={pngHeight} min={64} max={4096} onChange={(e) => setPngHeight(Number(e.target.value))} data-testid="export-height" />
         </div>
-        <div className="filter-tabs" role="radiogroup" aria-label="PNG scale">
-          {SCALES.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={scale === s} className={scale === s ? 'active' : ''} onClick={() => setScale(s)}>{s}×</button>
-          ))}
-        </div>
+        <ExportChoices label="PNG scale" options={SCALES} value={scale} select={setScale} />
         <label className="export-check">
           <input type="checkbox" checked={transparent} onChange={(e) => setTransparent(e.target.checked)} /> Transparent background
         </label>
@@ -277,10 +229,10 @@ export function ExportPanel({ scene, composition, presentation, spin, onImportCo
           <button type="button" className="btn" onClick={() => download(new Blob([JSON.stringify(JSON.parse(serializeComposition(composition)), null, 2)], { type: 'application/json' }), 'forma-scene.json')} data-testid="save-json-btn">Save JSON</button>
           <button type="button" className="btn" onClick={() => importInputRef.current?.click()}>Import JSON</button>
         </div>
-        <input id="import-composition" ref={importInputRef} className="sr-only" type="file" accept="application/json,.json" onChange={handleImportChange} data-testid="import-composition" />
+        <input id="import-composition" ref={importInputRef} hidden type="file" accept="application/json,.json" onChange={handleImportChange} data-testid="import-composition" />
       </div>
 
-      {status && <div className={`status-message ${status.error ? '' : 'success'}`} data-kind={status.error ? 'error' : 'success'} role={status.error ? 'alert' : 'status'} aria-live="polite">{status.text}</div>}
+      {!status?.paired && message}
       {output && <textarea className="copy-output" readOnly value={output} aria-label="Export output" data-testid="embed-output" onFocus={(e) => e.currentTarget.select()} />}
     </div>
   );

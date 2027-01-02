@@ -61,6 +61,22 @@ describe('generateEmbedCode', () => {
     expect(withView).toContain('height:480px');
   });
 
+  it('includes only the supplied lighting and maps in a portable scene', () => {
+    const scene = {
+      shapeId: 'sphere', shapeParams: {}, materialId: 'chrome', materialParams: {},
+      environmentId: 'softbox', environmentParams: {}, effectIds: [], effectParams: {},
+    };
+    const inlineAssets = {
+      'environments/studio-small-01.hdr': 'data:application/octet-stream;base64,AA==',
+      'textures/linen-blue/color.jpg': 'data:image/jpeg;base64,AQ==',
+    };
+    const html = generateStandaloneHtml(scene, { inlineLibrary: 'var Forma={}', inlineAssets, assetBase: 'https://example.test/' });
+    expect(html).toContain(JSON.stringify({ inlineAssets }));
+    expect(html).not.toContain('example.test');
+    expect(html).not.toContain('<script src=');
+    expect(html).not.toContain('brushed-metal');
+  });
+
   it('builds a standalone page that can inline the bundle safely', () => {
     const base = { shapeId: 'sphere', shapeParams: {}, materialId: 'matte', materialParams: {}, environmentId: 'studio', environmentParams: {}, effectIds: [], effectParams: {} };
     const page = generateStandaloneHtml(base, { inlineLibrary: 'var Forma={};var s="</script>";\n//# sourceMappingURL=forma.js.map\n', title: 'A <b>scene</b>' });

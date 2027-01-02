@@ -18,7 +18,9 @@ npm run dev           # Vite dev server, printed localhost URL
 
 Routes: `/` (homepage) and `/editor` (the editor, its own chunk). The homepage hero plays
 one of the composed scenes (a different one each visit), which the build writes to
-`scenes/<id>.html`.
+`scenes/<id>.html`. Under reduced motion a poster appears first. **Run the
+live scene** starts the drawing and the object. **Stop animation** brings
+back the poster. The pointer trail stays off while reduced motion is on.
 
 **Cinematic.** Open `/editor` for the usual Chrome Soft Blob.
 Choose **Cinematic** beside **Open a study** to apply a finish and camera to the
@@ -32,8 +34,29 @@ Open `/editor#cinematic=torus` to start with a particular shape. Replace `torus`
 with any registered shape ID. Original sculpture links open their own camera poses
 at `/editor#preset=optics-knot`, `/editor#preset=optics-wave`,
 `/editor#preset=optics-iris` and `/editor#preset=optics-orbit`. Choosing a preset
-through **Open a study** or **Presets** keeps your camera. Choose **Use its shot**
-inside **Presets** to accept the suggested view. Share edits through **Export**.
+through **Open a study** or **Presets** keeps your camera. Accept the
+suggested view with the lens button on the canvas or **Use its shot** in
+Presets. Share edits through **Export**.
+
+[Compare the Studio lighting, water and glass](reviews/2026-12-31-studio/README.md).
+Open `/editor#preset=water-study` and choose **Use 50 mm shot**. Scrub
+**Melt** to follow the rim, then toggle **Camera → Floor shadow**.
+In Bent Light (`#preset=optical-glass`) and Silver Knot
+(`#preset=silver-knot`), use the suggested 85 mm views. Move the
+camera, switch between Studio and Softbox and try the sequence again
+with motion paused. The active lighting file should repaint the still
+as soon as it arrives.
+
+While comparing finishes and environments, switch back to recover the
+settings you left. Try [changing Thickness in Bent Light](reviews/2026-12-31-studio/README.md#compare-finishes-without-losing-edits).
+Starting a different scene clears those alternatives. Undo restores
+them. A shared link or refresh restores only the active choices.
+
+Choose **Pause motion** to [hold a frame while editing](reviews/2026-12-31-studio/README.md#hold-the-water-while-editing).
+Try changing Melt, choosing Gas and returning to Liquid. The same ripples
+should return. With **Motion → Scroll**, move **Scroll preview** to see
+a different point in the transition. **Resume motion** continues from
+the held time. **Replay motion** starts at the beginning.
 
 **Surprise me** changes the composition and camera together. **Undo** and
 **Redo** restore both in a single step.
@@ -42,22 +65,50 @@ The four Optics sculptures sway gently in the editor, hosted embeds and standalo
 HTML. Reduced motion keeps them still and allows dragging. PNG exports capture
 the resting pose from the chosen camera angle.
 
-**Changing the homepage's linefield backgrounds.**
-- *Improve a background:* change the piece in linefield. Forma's build takes each scene's
-  background from linefield's live downloads, so the next deploy carries it. Deploys run
-  on every push and daily; run the deploy workflow by hand for an immediate update.
-- *Swap, add or remove a scene:* edit `composedScenes()` in
-  `src/content/composedScenes.ts` (which piece, its settings, the object). The scene pages,
-  the hero rotation and the scene cards all follow. A new piece also needs an entry in
-  `LINEFIELD_PIECES` (where the object sits in it).
-- *Fallbacks:* `linefield/` holds copies used only when a piece can't be fetched (offline,
-  or removed or broken upstream; the build says so). `npm run linefield:refresh` updates
-  them. `FORMA_LINEFIELD=vendored` builds from the copies alone.
-- *Stills:* the posters and the three-states images live in `public/home/`; run
-  `node scripts/capture-home-stills.mjs` with the dev server up after changing a scene.
+## Pair a drawing with a Forma object
 
-**Preset previews.** The editor's preset cards use real scene captures in
-`public/presets/`. After changing `src/content/presets.ts` or its rendering, build
+Open **Export → On a linefield background**. Pick Flow Field, Grain Field
+or Funnel, then choose **Preview** or **Download HTML**. These buttons use
+the object in the editor. Turn on Matter and choose the Wake cursor to draw
+a trail that follows the field. Press Space in the resulting page to pause
+or resume the object and drawing together. In Export, Tab moves between
+option groups and the arrow keys change the choice within a group.
+
+The three rows under **Try a finished scene** each have their own preview
+and download. They use the object, motion and camera in that scene and
+leave the editor alone. [See the desktop and phone review](reviews/2026-12-31-wake/README.md).
+
+- The homepage and finished scenes share `composedScenes()` in
+  [the library](../src/content/composedScenes.ts). Add a new entry to
+  `LINEFIELD_PIECES` for each participating drawing. This describes where
+  to place the object and how strongly the field carries its particles.
+- The build uses Linefield's published HTML downloads. It checks that
+  the file is a drawing with a shared current and falls back to the copy
+  in `app/linefield/` if it can't use the published file. After building
+  the library, run `npm run linefield:refresh -- --check` in `app/` to
+  compare the three files without writing to disk. Omit `--check` to
+  refresh them. A missing or invalid drawing leaves all three untouched.
+  Append `--from /path/to/linefield/downloads` after the npm separator
+  to compare or refresh from a local build. Use `FORMA_LINEFIELD=vendored`
+  to build with the checked-in copies alone.
+- Export tries the published drawing first. After four seconds, or if the
+  response is unusable, it tries the background packaged with the site
+  and identifies that copy in the status message.
+- **Download HTML** and **Preview** share [one page builder](src/scenePage.ts).
+  They include the player, the drawing if selected, and the lighting and
+  texture files for that scene. This makes the saved page portable. A
+  Softbox file is larger because it carries the HDR. If a required
+  file is unavailable, retry once the connection returns. **Copy code**
+  keeps the player and assets hosted for use on a website.
+- The posters and three-states images live in `public/home/`. Run
+  `node scripts/capture-home-stills.mjs` with the dev server up after
+  changing a scene. Pass `--scene=into-the-well` for just that poster.
+  Scene posters use the reduced motion frame at rest.
+
+**Preset previews.** The editor uses 480 × 300 scene captures from
+`public/presets/` and keeps each full frame visible. The cards show a
+preset's suggested camera, with a closer shot for Holographic Gas
+before its grains spread. After changing `src/content/presets.ts` or its rendering, build
 the library, run the app dev server on port 5183, then run
 `npm run presets:capture` in `app/`. This captures each preset with headless Chrome
 on SwiftShader and writes `/tmp/forma-preset-sheet.png` for visual review.
@@ -125,14 +176,66 @@ For browser checks, serve the production app with
 `npm run preview -- --host 127.0.0.1 --port 5183 --strictPort`, then run
 `node e2e/verify-home.mjs`, `node e2e/verify-m3.mjs` and
 `node e2e/verify-optics.mjs` from `app/`.
-`node e2e/verify-composed.mjs` also exercises a downloaded composition from disk;
-it needs the sibling `linefield/downloads` checkout described in that script.
+To test the material studies, run
+`FORMA_DEV_ORIGIN=http://127.0.0.1:5183 node e2e/verify-material-studies.mjs`.
+It delays Softbox until the editor is still, then checks the preview,
+PNG transparency, reflections, shadows and phone controls. The offline
+test `node e2e/verify-liquid.mjs` uses the browser bundle directly.
+Set `FORMA_LIQUID_FRAMES` to save the images at three melt positions.
+You can limit the silhouette checks to selected shapes by passing their IDs.
+The test also toggles chrome and water shadows in four dark environments
+and checks which way the pixel brightness changes.
 
-`check:bundle` measures the built homepage, editor and context snapshot chunks.
-Each has its own size limit, and all three together must fit within 975,000
-JavaScript bytes and 270,000 summed gzip bytes. New chunks need their own budget.
+Run `node e2e/verify-rooms.mjs` for the offline comparison in every room.
+It switches from Glass to Chrome and back, hides the subject to check
+the empty room, toggles the floor shadow and checks water at 72% Melt.
+Pass space-separated room IDs to check a subset. For example, run
+`FORMA_ROOM_FRAMES=/tmp/forma-rooms node e2e/verify-rooms.mjs studio paper-warm`
+to save the PNGs and measurements for two rooms.
+[Compare the lighting and try the measurements on saved frames](reviews/2026-12-31-studio/README.md#a-room-a-finish-and-a-return-visit).
 
-Production builds use Terser and compact whitespace in static Three.js shaders.
+To check saved scenes and repeat the [surface comparisons](reviews/2026-12-31-studio/README.md#surface-finishes),
+keep the same preview server running. Use a separate output directory
+for each sheet. With no `FORMA_AUDIT_OUT`, the script creates a new
+temporary directory and prints the sheet location.
+
+```sh
+export FORMA_DEV_ORIGIN=http://127.0.0.1:5183
+node e2e/verify-saved-scenes.mjs
+node scripts/capture-shape-audit.mjs --finishes
+node scripts/capture-shape-audit.mjs --matrix
+node scripts/capture-shape-audit.mjs
+```
+
+These checks use headless Chromium with SwiftShader. The capture scripts
+check the served player against the current bundle. For a studio with
+a lighting file, they wait until the scene uses the decoded texture.
+The finish sheet compares the hosted result with a second page loaded
+from disk with the network disabled.
+
+Run `node e2e/verify-composed.mjs` after building. It serves `dist/` on a
+temporary port and exercises real preview and download buttons, offline
+playback, lighting and texture uploads, retry, reduced motion and teardown.
+It also opens a hosted scene on a second local site and compares its frame
+with the offline download. Set `FORMA_BASE=/forma/` for an
+app built with that base. The fixture uses `app/linefield/` by default.
+To test another published bake, set `LINEFIELD_DOWNLOADS_DIR` to the
+directory containing `funnel.html`.
+
+For a release candidate, run `node e2e/verify-linefield-refresh.mjs` to
+check that a stale, missing or swapped file leaves the offline copies
+untouched. Use `FORMA_LINEFIELD=vendored npm run build` to test those
+copies before Linefield publishes them. The composed scene check opens
+Riding the Current from disk twice with reduced motion on and compares
+the actual Flow Field strokes. After both releases, repeat with the
+standard build to verify the published drawings.
+
+`check:bundle` measures the homepage, editor and the optional context snapshot
+and HTML export chunks. Each has its own size limit. Together they must fit
+within 975,000 JavaScript bytes and 270,000 summed gzip bytes.
+
+Production builds use Terser, compact whitespace in static Three.js shaders and
+strip full-line comments from marked Matter shader strings.
 After a Three.js upgrade, check the production preview for contact shadows,
 Matter transitions and Optics shading. These features match shader text at runtime.
 
@@ -258,5 +361,5 @@ floor shadows and undo/redo. See the [roadmap](../BRIEF.md) for remaining work.
 
 - SVG upload was dropped (2026-11-09); every shape is now covered by the
   library's automated leak-check and content-smoke tests.
-- The homepage, editor and context snapshot each have a bundle budget. See
+- The homepage, editor, snapshot and HTML export each have a size budget. See
   [Release checks](#release-checks) for the combined limit.

@@ -54,7 +54,11 @@ describe('applyComposition slot decoupling', () => {
     const pending: Array<(pack: LoadedTexturePack) => void> = [];
     const loader = { loadTexturePack: () => new Promise<LoadedTexturePack>((resolve) => pending.push(resolve)) };
     const scene = new THREE.Scene();
-    const runtime = new FormaRuntime({ scene, camera: new THREE.PerspectiveCamera(), renderer: {} as THREE.WebGLRenderer, textureBaseUrl: '/textures/', textureLoader: loader as never });
+    let refreshes = 0;
+    const runtime = new FormaRuntime({
+      scene, camera: new THREE.PerspectiveCamera(), renderer: {} as THREE.WebGLRenderer,
+      textureBaseUrl: '/textures/', textureLoader: loader as never, onAssetReady: () => { refreshes++; },
+    });
     runtime.applyComposition({ ...baseComposition(), textureId: 'linen-blue', textureParams: { scale: 4, intensity: 1 } });
     runtime.applyComposition({ ...baseComposition(), textureId: 'brushed-metal', textureParams: { scale: 4, intensity: 1 } });
     const stale = new THREE.Texture();
@@ -62,8 +66,10 @@ describe('applyComposition slot decoupling', () => {
     let staleDisposed = false;
     pending[0]({ manifest: {} as never, intensity: 1, color: stale, dispose: () => { staleDisposed = true; } });
     await Promise.resolve();
+    expect(refreshes).toBe(0);
     pending[1]({ manifest: {} as never, intensity: 1, color: current, dispose: () => {} });
     await Promise.resolve();
+    expect(refreshes).toBe(1);
     expect(staleDisposed).toBe(true);
     expect((runtime.mesh.material as THREE.MeshStandardMaterial).map).toBeNull();
     runtime.dispose();

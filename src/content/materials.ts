@@ -153,7 +153,9 @@ const frostedGlass = defineMaterial({
       color: params.color,
       transmission: params.transmission,
       roughness: params.roughness,
-      thickness: 0.6,
+      thickness: 1.12,
+      attenuationColor: new THREE.Color(0xbbced8),
+      attenuationDistance: 1.75,
     });
     ctx.registry.track(material);
     return material;

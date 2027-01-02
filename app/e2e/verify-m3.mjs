@@ -240,37 +240,73 @@ async function main() {
     await page.waitForSelector('[data-testid="viewport-host"]');
     const panelCollapsedByDefault = (await page.locator('.control-panel').evaluate((el) => el.className)).includes('collapsed');
     record('mobile: panel collapsed by default at 390px', panelCollapsedByDefault);
-    await page.getByTestId('panel-toggle').tap();
-    await page.waitForTimeout(150);
-    const panelBox = await page.locator('.control-panel').boundingBox();
-    const withinViewport = panelBox && panelBox.width <= 391;
-    record('mobile: panel is full-width and fits viewport when open', !!withinViewport, JSON.stringify(panelBox));
+    const panel = page.getByTestId('control-panel');
+    const toggle = page.getByTestId('panel-toggle');
+    await toggle.tap();
+    // On software GL a 150 ms timer could take a picture with the panel
+    // still entirely off the right edge. Wait for its actual position.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.control-panel:not(.collapsed)');
+      return el && Math.abs(el.getBoundingClientRect().left) < 0.5;
+    });
+    const box = await panel.boundingBox();
+    const fits = box && Math.abs(box.x) < 0.5 && Math.abs(box.width - 390) < 0.5
+      && box.y >= 0 && box.height > 600 && box.y + box.height <= 844.5;
+    record('mobile: open panel covers the available width and fits the screen', !!fits, JSON.stringify(box));
     await page.screenshot({ path: '/tmp/forma-mobile-390.png' });
-    // close panel again so the viewport host is not covered for the orbit check below
-    await page.getByTestId('panel-toggle').tap();
-    await page.waitForTimeout(150);
+    await toggle.tap();
+    await panel.waitFor({ state: 'hidden' });
 
-    // touch orbit
-    const host = page.getByTestId('viewport-host');
-    const before = await page.evaluate(() => {
-      const c = window.__formaDebug?.camera;
-      return c ? [c.position.x, c.position.y, c.position.z] : null;
+    // Send a one-finger drag through Chromium's touch input path. A mouse drag
+    // would still pass if a touch handler or page scrolling stole the gesture.
+    const viewport = page.locator('.viewport-host canvas');
+    await viewport.waitFor();
+    const before = await viewport.evaluate(el => {
+      const trace = window.orbitTouches = [];
+      window.orbitHandled = false;
+      window.addEventListener('touchmove', e => {
+        if (e.isTrusted && e.defaultPrevented) window.orbitHandled = true;
+      }, { passive: true });
+      for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+        el.addEventListener(type, e => {
+          if (e.pointerType === 'touch' && e.isTrusted) trace.push(e.type);
+        });
+      }
+      return window.__formaDebug.camera.position.toArray();
     });
-    await page.touchscreen.tap(195, 400);
-    await page.dispatchEvent('[data-testid="viewport-host"]', 'touchstart', {
-      touches: [{ identifier: 1, clientX: 150, clientY: 400 }],
+    const input = await ctx.newCDPSession(page);
+    const touch = (type, x, y) => input.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }],
     });
-    // Fallback: use mouse drag as touch simulation proxy since Playwright touch API is limited here
-    await page.mouse.move(150, 400);
-    await page.mouse.down();
-    await page.mouse.move(260, 460, { steps: 10 });
-    await page.mouse.up();
-    await page.waitForTimeout(200);
-    const after = await page.evaluate(() => {
-      const c = window.__formaDebug?.camera;
-      return c ? [c.position.x, c.position.y, c.position.z] : null;
-    });
-    record('mobile: pointer/touch drag orbits camera', JSON.stringify(before) !== JSON.stringify(after), `${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+    try {
+      await touch('touchStart', 150, 400);
+      for (let i = 1; i <= 5; i++) await touch('touchMove', 150 + i * 22, 400 + i * 12);
+      await touch('touchEnd');
+      // A pause before the lift, a mouse click or a second tap would
+      // hide the case where this tap stops a fling instead of opening.
+      await toggle.tap();
+    } finally {
+      await input.detach();
+    }
+    await page.waitForFunction(([x, y]) => {
+      const target = window.__formaDebug.camera.position;
+      return Math.abs(target.x - x) > 0.2 && Math.abs(target.y - y) > 0.1;
+    }, before);
+    const { after, trace, scrolled } = await page.evaluate(() => ({
+      after: window.__formaDebug.camera.position.toArray(), trace: window.orbitTouches,
+      scrolled: !!(window.scrollY || window.scrollX),
+    }));
+    const orbit = trace[0] === 'pointerdown' && trace.includes('pointermove') && trace.at(-1) === 'pointerup'
+      && !trace.includes('pointercancel') && !scrolled && Math.abs(Math.hypot(...before) - Math.hypot(...after)) < 0.01;
+    record('mobile: one finger orbits without panning the page or changing distance', orbit,
+      JSON.stringify({ before, after, trace, scrolled }));
+    const opened = await page.waitForFunction(() => {
+      const panel = document.querySelector('.control-panel:not(.collapsed)');
+      return panel && Math.abs(panel.getBoundingClientRect().left) < 0.5;
+    }, null, { timeout: 8000 }).then(() => true, () => false);
+    const claimed = await page.evaluate(() => window.orbitHandled);
+    record('mobile: the first tap after a fast orbit opens the panel', opened && claimed,
+      JSON.stringify({ opened, claimed }));
     await ctx.close();
   }
 

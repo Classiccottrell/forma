@@ -45,8 +45,13 @@ The four sculptures are also under **Solid** and **Optics**.
 
 Choose **Cinematic** beside **Open a study** to browse matching finishes and camera
 shots for all 34 shapes. **Undo** restores the previous look and view. Choosing a
-preset normally leaves the camera alone until you select **Use its shot**.
-See the [editor guide](app/README.md) for direct links and editing controls.
+preset leaves the camera alone until you accept the suggested lens on the
+canvas or select **Use its shot** in Presets.
+
+[Watch Water Study](app/reviews/2026-12-31-studio/water-study.webp) ·
+[Compare the Studio materials](app/reviews/2026-12-31-studio/README.md) ·
+[Try the three Linefield scenes](app/reviews/2026-12-31-wake/README.md) ·
+[Editor guide](app/README.md)
 
 The editor also includes Physical Studio, surface presets, directional lighting,
 Texture → Colour → Finish effects, camera controls, floor shadows and undo/redo.

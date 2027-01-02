@@ -14,7 +14,8 @@ import { useReducedMotion } from './hooks/useReducedMotion';
 /** The editor frames the object with room around it, so dispersed matter (gas, the
  * liquid puddle) stays in view. Module-level: the runtime reads it once at mount. */
 const EDITOR_RUNTIME_OPTIONS = { framing: {} };
-type HistoryEntry = { composition: Composition; view?: PresentationState; cinematic: boolean; offered?: Preset };
+type Choices = Record<string, Record<string, ParamValue>>;
+type HistoryEntry = { composition: Composition; view?: PresentationState; cinematic: boolean; offered?: Preset; choices?: Choices };
 
 function shotView(shot: Shot, base = { ...DEFAULT_PRESENTATION, floorShadow: false }): PresentationState {
   return { ...base, ...shotPresentation(shot) };
@@ -32,15 +33,24 @@ function presetFromHash(hash: string) {
   const view = preset.shot && (cinematic || preset.tags?.includes('optics')) ? shotView(preset.shot) : undefined;
   return { composition: preset.composition, cinematic, view, offered: view ? undefined : preset };
 }
-function consumeLink(hash: string) {
-  history.replaceState({ ...history.state, formaScene: hash }, '', window.location.pathname + window.location.search);
+// A first visit, a refresh and a link followed in an open editor must
+// restore the same settings. The original hash belongs to this tab entry.
+function readOpening(): HistoryEntry | undefined {
+  const direct = window.location.hash;
+  const hash = direct || history.state?.formaScene;
+  if (typeof hash !== 'string') return;
+  const shared = readSceneLink(hash);
+  const result = shared ? {
+    composition: shared.composition,
+    view: presentationFromView(shared.view, DEFAULT_PRESENTATION),
+    cinematic: !direct && history.state?.formaCinematic === true,
+  } : presetFromHash(hash);
+  if (result && direct) {
+    history.replaceState({ ...history.state, formaScene: hash }, '', window.location.pathname + window.location.search);
+  }
+  return result;
 }
-const hash = typeof window !== 'undefined' ? window.location.hash || window.history.state?.formaScene || '' : '';
-const shared = readSceneLink(hash);
-const linked = presetFromHash(hash);
-const opening = shared?.composition ?? linked?.composition;
-const initialCinematic = linked?.cinematic ?? (!!shared && !window.location.hash && history.state?.formaCinematic === true);
-if (opening && window.location.hash) consumeLink(hash);
+const opening = typeof window !== 'undefined' ? readOpening() : undefined;
 
 /** True while a shortcut should NOT fire — focus is in a text input, textarea,
  * select, or contenteditable element (search box, SVG-paste textarea, etc.). */
@@ -55,8 +65,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export default function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const { runtime, scene, scheduler, apply: applyRaw, current, contextLost, rendererUnavailable, retryRenderer } =
-    useFormaRuntime(hostRef, opening, EDITOR_RUNTIME_OPTIONS);
-  const [spin, setSpin] = useState(0);
+    useFormaRuntime(hostRef, opening?.composition, EDITOR_RUNTIME_OPTIONS);
   const topbarRef = useRef<HTMLDivElement>(null);
   const saveImmediately = useRef(false);
 
@@ -69,51 +78,41 @@ export default function App() {
     applyRaw(patch.effectIds === undefined ? patch : { ...patch, effectIds: orderByStage(patch.effectIds) });
   }
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 640);
-  const [cinematic, setCinematic] = useState(initialCinematic);
-  const [offered, setOffered] = useState(linked?.offered);
-  const [presentation, setPresentation] = useState(() => shared ? presentationFromView(shared.view, DEFAULT_PRESENTATION) : linked?.view ?? DEFAULT_PRESENTATION);
+  const [cinematic, setCinematic] = useState(opening?.cinematic ?? false);
+  const [offered, setOffered] = useState(opening?.offered);
+  const studyPicker = useRef<HTMLSelectElement>(null);
+  const [presentation, setPresentation] = useState(opening?.view ?? DEFAULT_PRESENTATION);
   const closeShot = current.materialId === 'optics' && presentation.fill > 0.65;
   const [cameraRevision, resetOrbit] = useReducer((n: number) => n + 1, 0);
   const [poseRevision, poseCamera] = useReducer((n: number) => n + 1, 0);
   const [previewMode, setPreviewMode] = useState<'object' | 'landing' | 'card' | 'mobile'>('object');
   const [previewCopy, setPreviewCopy] = useState({ eyebrow: 'A DIFFERENT PERSPECTIVE', headline: 'Shape the feeling of a page.', body: 'An object with room for your story.', tone: 'light' as 'light' | 'dark' });
   const reducedMotion = useReducedMotion();
-  const [motionPaused, setMotionPaused] = useState(reducedMotion);
+  const [motionPaused, setMotionPaused] = useState(false);
+  // Keep the settings of each finish and room while trying alternatives.
+  // Undo restores these choices too. Shared scenes only carry the active pair.
+  const choices = useRef<Choices>({});
   const { past, future } = useRef<{ past: HistoryEntry[]; future: HistoryEntry[] }>({ past: [], future: [] }).current;
 
+  // Keep a still chosen while browsing shots after the OS allows motion.
+  // Ordinary edits and changes of view leave a viewer's Pause alone.
   useEffect(() => {
-    if (!scheduler) return;
-    if (motionPaused || reducedMotion) {
-      scheduler.stop();
-      if (scene && runtime && (reducedMotion || cinematic || current.materialId === 'optics')) {
-        // Stopping before the first animation frame can leave the WebGL buffer
-        // empty. Render a fixed-time still now, then once more after async
-        // environment assets have had a chance to resolve.
-        runtime.update(0, 0);
-        scene.render();
-        const refresh = window.setTimeout(() => { runtime.update(0, 0); scene.render(); }, 750);
-        return () => window.clearTimeout(refresh);
-      }
-    } else scheduler.start();
-  }, [scheduler, motionPaused, reducedMotion, scene, runtime, current, previewMode]);
-
-  // Browsing shots also works as a stills viewer. Ordinary edits retain their usual playback.
-  useEffect(() => {
-    if (reducedMotion || (!cinematic && current.materialId !== 'optics')) setMotionPaused(reducedMotion);
-  }, [current, reducedMotion]);
+    if (reducedMotion && (cinematic || current.materialId === 'optics')) setMotionPaused(true);
+  }, [current.materialId, cinematic, reducedMotion]);
 
   // A reload of this tab reopens its current composition and camera. A new
   // visit still opens the default because history state belongs to one entry.
   useEffect(() => {
-    // Following another preset link in this tab keeps the editor mounted.
-    const openPreset = () => {
-      const preset = presetFromHash(window.location.hash);
-      if (!preset) return;
-      consumeLink(window.location.hash);
-      applyTracked(fullScene(preset.composition), preset);
+    const follow = (event: Event) => {
+      // A fragment navigation can dispatch both events. The first one
+      // consumes the hash. Back and Forward can also restore an entry
+      // whose URL no longer carries a fragment.
+      if (event.type === 'hashchange' && !window.location.hash) return;
+      const entry = readOpening();
+      if (entry) applyTracked(fullScene(entry.composition), entry);
     };
     const save = () => {
-      const saved = sceneLink('', current, currentView(scene, presentation, spin));
+      const saved = sceneLink('', current, currentView(scene, presentation));
       history.replaceState({ ...history.state, formaScene: saved, formaCinematic: cinematic }, '');
     };
     // A reload can start before pagehide. Commit scene changes and undo/redo
@@ -123,14 +122,16 @@ export default function App() {
       saveImmediately.current = false;
       save();
     } else timer = window.setTimeout(save, 90);
-    window.addEventListener('hashchange', openPreset);
+    window.addEventListener('hashchange', follow);
+    window.addEventListener('popstate', follow);
     window.addEventListener('pagehide', save);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('hashchange', openPreset);
+      window.removeEventListener('hashchange', follow);
+      window.removeEventListener('popstate', follow);
       window.removeEventListener('pagehide', save);
     };
-  }, [current, scene, presentation, spin, cinematic]);
+  }, [current, scene, presentation, cinematic]);
 
   function replayMotion(): void {
     if (!scheduler || reducedMotion) return;
@@ -143,15 +144,18 @@ export default function App() {
     setMotionPaused(false);
   }
 
-  // The contact shadow is rendered under the object by the runtime; Presentation drives it.
   useEffect(() => {
-    if (!runtime || !scene) return;
-    runtime.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
-    if (motionPaused || reducedMotion) {
-      runtime.update(0, 0);
-      scene.render();
-    }
-  }, [runtime, scene, motionPaused, reducedMotion, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
+    runtime?.setContactShadow({ enabled: presentation.floorShadow, strength: presentation.shadowStrength, softness: presentation.shadowSoftness });
+  }, [runtime, presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
+
+  // Only Replay restarts the clock. A material, lighting or shadow edit
+  // gets one draw at the held time, including the current ripple phase.
+  useEffect(() => {
+    if (!scheduler || !scene || scene.contextLost) return;
+    scheduler.setManual(motionPaused || reducedMotion);
+    if (scheduler.isManual) scheduler.step(0);
+  }, [scene, scheduler, motionPaused, reducedMotion, current, previewMode,
+    presentation.floorShadow, presentation.shadowStrength, presentation.shadowSoftness]);
 
   // Reserve a copy area in each preview, and keep the object clear of the
   // editor chrome in Object view.
@@ -186,11 +190,9 @@ export default function App() {
       // The renderer's resize observer clears the drawing buffer. When
       // motion is stopped, repaint after that resize has taken effect.
       cancelAnimationFrame(redraw);
-      if (!scheduler?.isRunning) {
+      if (scheduler?.isManual) {
         redraw = requestAnimationFrame(() => {
-          if (scene.contextLost || scheduler?.isRunning) return;
-          if (reducedMotion) runtime?.update(0, 0);
-          scene.render();
+          if (!scene.contextLost && scheduler.isManual) scheduler.step(0);
         });
       }
     };
@@ -204,13 +206,13 @@ export default function App() {
       window.removeEventListener('resize', measure);
       cancelAnimationFrame(redraw);
     };
-  }, [scene, scheduler, runtime, reducedMotion, collapsed, previewMode, closeShot, presentation.fov, presentation.zoom]);
+  }, [scene, scheduler, collapsed, previewMode, closeShot, presentation.fov, presentation.zoom]);
 
   // Only changes that move the camera should restore a view on undo.
   function snapshot(withView: boolean): HistoryEntry {
-    const entry = { composition: current, cinematic, offered };
+    const entry = { composition: current, cinematic, offered, choices: choices.current };
     if (!withView) return entry;
-    const { azimuth, elevation } = currentView(scene, presentation, spin);
+    const { azimuth, elevation } = currentView(scene, presentation);
     return { ...entry, view: { ...presentation, azimuth: azimuth!, elevation: elevation! } };
   }
 
@@ -222,6 +224,7 @@ export default function App() {
   function applyTracked(patch: Partial<Composition>, next: Partial<Omit<HistoryEntry, 'composition'>> = {}): void {
     past.push(snapshot(!!next.view));
     future.length = 0;
+    if (patch.materialId && patch.environmentId) choices.current = {}; // a new scene
     setCinematic(next.cinematic ?? false);
     setOffered(next.offered);
     if (next.view) restoreView(next.view);
@@ -248,7 +251,7 @@ export default function App() {
 
   function acceptShot() {
     if (!offered?.shot) return;
-    const base = offered.tags?.includes('optics') ? undefined : presentation;
+    const base = offered.tags?.includes('optics') ? undefined : { ...presentation, zoom: 1 };
     applyTracked({}, { view: shotView(offered.shot, base) });
   }
 
@@ -262,6 +265,7 @@ export default function App() {
     const entry = from.pop();
     if (!entry) return;
     to.push(snapshot(!!entry.view));
+    choices.current = entry.choices ?? {};
     setCinematic(entry.cinematic);
     setOffered(entry.offered);
     if (entry.view) restoreView(entry.view);
@@ -291,12 +295,17 @@ export default function App() {
     if (slot === 'shapeId') {
       if (cinematic) return applyCinematic(id);
       applyTracked({ shapeId: id, shapeParams: { ...shapeRegistry.require(id).defaultParameters } });
-    } else if (slot === 'materialId') {
-      applyTracked({ materialId: id, materialParams: { ...materialRegistry.require(id).defaultParameters } });
     } else if (slot === 'textureId') {
       applyTracked({ textureId: id, textureParams: { ...textureRegistry.require(id).defaultParameters } });
     } else {
-      applyTracked({ environmentId: id, environmentParams: { ...environmentRegistry.require(id).defaultParameters } });
+      if (current[slot] === id) return;
+      const material = slot === 'materialId';
+      const params = material ? 'materialParams' : 'environmentParams';
+      const saved = choices.current[slot + id];
+      const registry = material ? materialRegistry : environmentRegistry;
+      applyTracked({ [slot]: id, [params]: { ...(saved ?? registry.require(id).defaultParameters) } });
+      // Snapshot the old choices before recording the settings we just left.
+      choices.current = { ...choices.current, [slot + current[slot]]: current[params] };
     }
   }
 
@@ -377,7 +386,7 @@ export default function App() {
 
       <main className={previewMode === 'object' ? 'viewport-region' : 'viewport-region context-preview'} aria-label="Preview">
         <div className="context-toolbar" aria-label="Preview context">
-          <select aria-label="Open a material study" value="" onChange={(event) => {
+          <select ref={studyPicker} aria-label="Open a material study" value="" onChange={(event) => {
             const study = studies.find((p) => p.id === event.target.value);
             if (study) selectPreset(study);
           }}>
@@ -390,7 +399,7 @@ export default function App() {
             Cinematic
           </button>
           <label htmlFor="preview-context">View as</label>
-          <select id="preview-context" aria-label="View as" value={previewMode} onChange={(event) => { setPreviewMode(event.target.value as typeof previewMode); if (!cinematic) setMotionPaused(reducedMotion); }}>
+          <select id="preview-context" aria-label="View as" value={previewMode} onChange={(event) => setPreviewMode(event.target.value as typeof previewMode)}>
             <option value="object">Object</option>
             <option value="landing">Landing page</option>
             <option value="card">Card</option>
@@ -398,7 +407,12 @@ export default function App() {
           </select>
           {previewMode === 'object' && current.matter?.form === 'liquid' &&
             <label className="melt-scrub">Melt <input type="range" min="0" max="1" step="0.01" aria-label="Melt position"
-              value={current.matter.disperse} onChange={(e) => applyTracked({ matter: { ...current.matter!, motion: 'manual', disperse: Number(e.target.value) } })} /></label>}
+              value={current.matter.disperse} onChange={(e) => applyTracked({ matter: { ...current.matter!, motion: 'manual', disperse: Number(e.target.value) } }, { offered })} /></label>}
+          {previewMode === 'object' && offered?.shot &&
+            <button type="button" className="btn use-shot" title={`Frame ${offered.name} with its suggested camera`}
+              onClick={() => { acceptShot(); studyPicker.current?.focus(); }}>
+              Use {offered.shot.lensMm} mm shot
+            </button>}
           {previewMode !== 'object' && <details className="context-copy-editor">
             <summary>Edit sample copy</summary>
             <div className="context-copy-fields">
@@ -412,7 +426,8 @@ export default function App() {
         </div>
         <Viewport hostRef={hostRef} scene={scene} scheduler={scheduler} contextLost={contextLost} environmentId={current.environmentId} presentation={presentation}
           cameraRevision={cameraRevision} poseRevision={poseRevision} onResetCamera={resetCamera}
-          onSpinChange={setSpin} previewMode={previewMode} previewCopy={previewCopy} motionPaused={motionPaused} onMotionPauseChange={setMotionPaused} onReplayMotion={replayMotion} />
+          onSpinChange={(autoSpin, spinSpeed) => setPresentation(current => ({ ...current, autoSpin, spinSpeed }))}
+          previewMode={previewMode} previewCopy={previewCopy} motionPaused={motionPaused} onMotionPauseChange={setMotionPaused} onReplayMotion={replayMotion} />
         {rendererUnavailable && (
           <div className="viewport-fallback">
             <div className="renderer-message">
@@ -448,15 +463,17 @@ export default function App() {
           if ('azimuth' in patch || 'elevation' in patch) {
             // The stored angles don't follow a drag, so start from the live ones: setting one
             // keeps the other where the user left it.
-            const { azimuth, elevation } = currentView(scene, presentation, spin);
+            const { azimuth, elevation } = currentView(scene, presentation);
             patch = { azimuth, elevation, ...patch };
             poseCamera();
           }
           setPresentation((current) => ({ ...current, ...patch }));
         }}
         onMatterChange={(matter) => applyTracked({ matter })}
-        onScrollPreview={(progress) => runtime?.setMatterScroll(progress)}
-        spin={spin}
+        onScrollPreview={(progress) => {
+          runtime?.setMatterScroll(progress, scheduler?.isManual);
+          if (scheduler?.isManual && !scene?.contextLost) scheduler.step(0);
+        }}
         onAtmosphereChange={(atmosphere) => applyTracked({ atmosphere })}
       />
     </div>

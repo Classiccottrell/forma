@@ -98,26 +98,41 @@ export function useFormaRuntime(hostRef: React.RefObject<HTMLElement>, initialCo
     setRendererUnavailable(false);
     const textureBaseUrl = new URL('textures/', document.baseURI).href;
     const environmentBaseUrl = new URL('environments/', document.baseURI).href;
-    const runtime = new FormaRuntime({ scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer, ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose, textureBaseUrl, environmentBaseUrl, presence: true });
+    const scheduler = new FrameScheduler();
+    const runtime = new FormaRuntime({
+      scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer,
+      ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose,
+      textureBaseUrl, environmentBaseUrl, presence: true,
+      onAssetReady() {
+        if (scheduler.isManual && !formaScene.contextLost) formaScene.render();
+      },
+    });
     runtime.applyComposition(currentRef.current);
     runtimeRef.current = runtime;
     setScene(formaScene);
 
-    const scheduler = new FrameScheduler();
     schedulerRef.current = scheduler;
     scheduler.addTask((frame) => {
-      runtime.update(frame.dt, frame.elapsed);
+      // Sample a held ripple or an explicit scroll preview even if the OS
+      // now requests stills. A newly opened reduced-motion scene stays at rest.
+      const sample = scheduler.isManual && frame.dt === 0 &&
+        (frame.elapsed > 0 || currentRef.current.matter?.motion === 'scroll');
+      runtime.update(frame.dt, frame.elapsed, sample);
       formaScene.render();
     });
 
     // The matter cursor reads the pointer over the viewport, in normalized device coordinates.
     const onPointerMove = (event: PointerEvent) => {
+      if (scheduler.isManual) return;
       const rect = el.getBoundingClientRect();
       runtime.setMatterPointer({ x: ((event.clientX - rect.left) / rect.width) * 2 - 1, y: -((event.clientY - rect.top) / rect.height) * 2 + 1 });
     };
     const onPointerLeave = () => runtime.setMatterPointer(null);
     el.addEventListener('pointermove', onPointerMove);
     el.addEventListener('pointerleave', onPointerLeave);
+    // App chooses live playback or a still on its next render. A tick
+    // before that choice can give a new still scene a spurious loop pose.
+    scheduler.setManual(true);
     setScheduler(scheduler);
     scheduler.start();
 

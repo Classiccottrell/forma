@@ -27,8 +27,6 @@ export interface ControlPanelProps {
   onMatterChange(matter: MatterSettings | undefined): void;
   /** Editor-only stand-in for page scroll while the Scroll trigger is chosen, 0..1. */
   onScrollPreview?(progress: number): void;
-  /** Auto-spin in degrees per second, for exports. */
-  spin?: number;
   /** `undefined` turns atmosphere off. */
   onAtmosphereChange(atmosphere: AtmosphereSettings | undefined): void;
 }
@@ -39,7 +37,7 @@ type ShapeFilter = 'all' | 'solid' | 'flat' | 'optics';
 /** Collapsible sections container: Shape / Material / Environment / Effects / Export.
  * Search box filters visible definitions by label/category (roadmap §6). */
 export function ControlPanel(props: ControlPanelProps) {
-  const { collapsed, composition, scene, presentation, onPresentationChange, onSlotSelect, onParamChange, onEffectStageSelect, onEffectParamChange, onImportComposition, onMatterChange, onAtmosphereChange, onScrollPreview, spin = 0 } = props;
+  const { collapsed, composition, scene, presentation, onPresentationChange, onSlotSelect, onParamChange, onEffectStageSelect, onEffectParamChange, onImportComposition, onMatterChange, onAtmosphereChange, onScrollPreview } = props;
   const { presets, offered, onSelectPreset, onUseShot, cinematic } = props;
   const [open, setOpen] = useState<Record<SectionId, boolean>>({
     presets: false,
@@ -194,7 +192,7 @@ export function ControlPanel(props: ControlPanelProps) {
       </Section>
 
       <Section id="export" title="Export" open={open.export} onToggle={toggle}>
-        <ExportPanel scene={scene} composition={composition} presentation={presentation} spin={spin} onImportComposition={onImportComposition} />
+        <ExportPanel scene={scene} composition={composition} presentation={presentation} onImportComposition={onImportComposition} />
       </Section>
     </aside>
   );
@@ -354,7 +352,7 @@ function AtmosphereControls({ value, onChange }: { value: AtmosphereSettings | u
 }
 
 /** Placement in the visible area: centre, thirds, and the two golden points. */
-const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3, 0.5], ['right', 'Right third', 2 / 3, 0.5], ['low', 'Lower third', 0.5, 2 / 3], ['gl', 'Golden left', 0.382, 0.5], ['gr', 'Golden right', 0.618, 0.5]] as const;
+const PLACEMENTS = [['centre', 'Centre', 0.5, 0.5], ['left', 'Left third', 1 / 3, 0.5], ['right', 'Right third', 2 / 3, 0.5], ['high', 'Upper third', 0.5, 1 / 3], ['low', 'Lower third', 0.5, 2 / 3], ['gl', 'Golden left', 0.382, 0.5], ['gr', 'Golden right', 0.618, 0.5]] as const;
 const FILLS = [['0.65', 'Close'], ['0.5', 'Medium'], ['0.25', 'Wide']] as const;
 const ANGLES = [['2', 'Eye level'], ['-6', 'Low'], ['30', 'High']] as const;
 const MOVES = [['none', 'Still'], ['drift', 'Drift'], ['push', 'Push in'], ['arc', 'Arc'], ['rise', 'Rise']] as const;

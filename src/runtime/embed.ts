@@ -1,6 +1,6 @@
 import type { Composition } from '../types.js';
 import { serializeComposition } from './serialize.js';
-import type { EmbedView } from './embedPlayer.js';
+import type { EmbedPlayerOptions, EmbedView } from './embedPlayer.js';
 
 export interface EmbedOptions {
   /** URL of the browser bundle (`forma.browser.v*.js`). The editor passes the copy it
@@ -8,6 +8,8 @@ export interface EmbedOptions {
   libraryUrl?: string;
   /** Base URL holding `textures/` and `environments/`. */
   assetBase?: string;
+  /** Data URLs for the scene's HDR and texture files, keyed by path relative to the asset base. */
+  inlineAssets?: EmbedPlayerOptions['inlineAssets'];
   view?: EmbedView;
   /** CSS height of the embed box. Default '480px'; width is always 100%. */
   height?: string;
@@ -24,7 +26,8 @@ export function generateEmbedCode(c: Composition, options: EmbedOptions = {}): s
   const libraryUrl = escapeAttribute(options.libraryUrl ?? './forma.browser.v0.1.0.js');
   const settings: Record<string, unknown> = {};
   if (options.view && Object.keys(options.view).length > 0) settings.view = options.view;
-  if (options.assetBase) settings.assetBase = options.assetBase;
+  if (options.inlineAssets) settings.inlineAssets = options.inlineAssets;
+  else if (options.assetBase) settings.assetBase = options.assetBase;
   if (typeof options.flowGain === 'number' && Number.isFinite(options.flowGain)) settings.flowGain = options.flowGain;
   const id = escapeAttribute(options.id ?? `forma-${hash(json)}`);
   const height = escapeAttribute(options.height ?? '480px');
@@ -37,8 +40,8 @@ export function generateEmbedCode(c: Composition, options: EmbedOptions = {}): s
 }
 
 /** A complete page around the embed, for "Download HTML": opens on its own, or drops into
- * a site as is. With `inlineLibrary` the bundle source is pasted in, so it needs no
- * network for the script (texture packs and HDRs still load from `assetBase`). */
+ * a site as is. Supply `inlineLibrary` for the player and `inlineAssets` for any
+ * HDR lighting and texture maps to make the entire page portable. */
 export function generateStandaloneHtml(c: Composition, options: EmbedOptions & { title?: string; inlineLibrary?: string; background?: string } = {}): string {
   const snippet = generateEmbedCode(c, { ...options, height: options.height ?? '100vh' });
   const library = options.inlineLibrary

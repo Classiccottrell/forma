@@ -9,6 +9,7 @@ import { shapeRegistry, materialRegistry, textureRegistry, environmentRegistry, 
 import { slotKey, changedHotKeys } from './diff.js';
 import { ensureGeometryUVs } from './uv.js';
 import { MatterLayer, type FlowSampler } from './MatterLayer.js';
+import { DEFAULT_SUBJECT_RADIUS } from '../scene/framing.js';
 import { createReflectionMap, createReflectionCube } from '../scene/reflections.js';
 import { ContactShadow, SHADOW_CASTER_LAYER, type ContactShadowSettings } from '../scene/ContactShadow.js';
 import { AtmosphereLayer, environmentTint } from '../scene/AtmosphereLayer.js';
@@ -63,6 +64,9 @@ export interface FormaRuntimeOptions {
    * Off by default (embeds, tests and exports stay still); skipped under reduced motion. */
   presence?: boolean;
   environmentLoader?: Pick<HDRLoader, 'load'>;
+  /** The active HDR or texture finished loading. A stopped player can now
+   * redraw once, without restarting its clock. */
+  onAssetReady?: () => void;
 }
 
 /** Orchestrates the five slots (shape/material/texture/environment/effects) + the single
@@ -80,6 +84,7 @@ export class FormaRuntime {
   private readonly disposeExternal?: () => void;
   private readonly textureBaseUrl?: string;
   private readonly environmentBaseUrl?: string;
+  private readonly onAssetReady?: () => void;
   private readonly environmentLoader: Pick<HDRLoader, 'load'>;
   private readonly textureLoader: TexturePackLoader;
   private textureLoadGeneration = 0;
@@ -122,6 +127,7 @@ export class FormaRuntime {
     this.textureLoader = opts.textureLoader ?? { loadTexturePack } as TexturePackLoader;
     this.environmentBaseUrl = opts.environmentBaseUrl;
     this.presenceOn = !!opts.presence && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.onAssetReady = opts.onAssetReady;
     this.environmentLoader = opts.environmentLoader ?? new HDRLoader();
     this.mesh = new THREE.Mesh();
     // THREE.Mesh's no-arg ctor defaults to a fresh BufferGeometry + MeshBasicMaterial.
@@ -158,15 +164,16 @@ export class FormaRuntime {
   }
 
   /** Per-frame work before each render: matter (motion, Form easing, cursor trail) and
-   * the contact shadow. Seconds. */
-  update(dt: number, elapsed: number): void {
+   * the contact shadow. Seconds. A composed scene can opt in to motion on
+   * explicit Play. A paused editor can sample the same pose with zero dt. */
+  update(dt: number, elapsed: number, useMotionPose = false): void {
     if (this.disposed) return;
-    this.matter.update(dt, elapsed);
+    this.matter.update(dt, elapsed, useMotionPose);
     this.updatePresence(dt);
     for (const effect of this.effectsSlot.handle ?? []) effect.updateFrame?.(dt, elapsed);
     this.mesh.visible = !this.matter.active || this.matter.meshVisible;
     this.shadow.setFade(this.matter.surfaceAmount);
-    this.shadow.setLiquid(this.matter.liquidAmount, this.matter.state?.disperse ?? 0, this.matter.poolFloor);
+    this.shadow.setLiquid(this.matter.liquidAmount, this.matter.liquidDisperse, this.matter.poolFloor);
     this.shadow.render(this.renderer, this.scene);
     this.atmosphere.update(elapsed, this.renderer, this.camera, this.matter.gasAmount);
   }
@@ -213,8 +220,8 @@ export class FormaRuntime {
 
   /** Scroll progress through the host element (0 entering the viewport, 1 leaving), for
    * the 'scroll' trigger. */
-  setMatterScroll(progress: number): void {
-    this.matter.setScroll(progress);
+  setMatterScroll(progress: number, immediate = false): void {
+    this.matter.setScroll(progress, immediate);
   }
 
   replayMatter(): void {
@@ -372,7 +379,7 @@ export class FormaRuntime {
     this.mesh.geometry.computeBoundingSphere();
     const sphere = this.mesh.geometry.boundingSphere;
     if (!sphere || sphere.radius <= 0) return;
-    const scale = 1.2 / sphere.radius;
+    const scale = DEFAULT_SUBJECT_RADIUS / sphere.radius;
     this.frameScaleValue = scale;
     this.frameOffset.copy(sphere.center).multiplyScalar(-scale);
     this.mesh.position.copy(this.frameOffset);
@@ -410,10 +417,14 @@ export class FormaRuntime {
     // matte to paint. Materials without these properties keep the default clear liquid.
     const metal = typeof physical.metalness === 'number' ? physical.metalness : 0;
     const transmission = typeof physical.transmission === 'number' ? physical.transmission : 0;
+    const clear = metal > 0.5 ? 0 : transmission;
+    this.shadow.setLiquidTransmission(clear);
     this.matter.setLiquidLook({
       metal,
-      opacity: metal > 0.5 ? 1 : 1 - transmission,
-      roughness: typeof physical.roughness === 'number' ? physical.roughness : 0.2,
+      opacity: 1 - clear,
+      // Soften the high-frequency panel reflections on the fluid normals.
+      // The solid glass keeps its original polished finish.
+      roughness: Math.max(physical.roughness ?? 0.2, 0.18 * clear),
     });
     const color = (material as THREE.Material & { color?: THREE.Color }).color;
     this.matter.setColor(color instanceof THREE.Color ? color : new THREE.Color(0xffffff), materialRegistry.get(materialId)?.particleColors);
@@ -444,6 +455,7 @@ export class FormaRuntime {
           }
           this.loadedTexturePack = pack;
           this.applyTexture(this.mesh.material as THREE.Material);
+          this.onAssetReady?.();
         })
         .catch(() => { /* procedural fallback remains active */ });
     }
@@ -489,6 +501,27 @@ export class FormaRuntime {
 
   // --- environment -------------------------------------------------------
 
+  /** Keep the light under the object, including on an off-centre phone crop.
+   * PNG export changes the camera just before drawing, after the regular
+   * update. Project here so the backdrop uses the actual shot in both paths.
+   * The texture covers twice the viewport to keep its edges out of sight. */
+  private placeFloorLight(texture: THREE.DataTexture): void {
+    const scene = this.scene, before = scene.onBeforeRender;
+    const p = new THREE.Vector3();
+    const place: THREE.Scene['onBeforeRender'] = (...args) => {
+      before.apply(scene, args);
+      if (scene.background !== texture) return;
+      p.copy(this.shadow.plane.position);
+      p.y += this.matter.liquidAmount * (this.matter.poolFloor - p.y);
+      p.project(args[2]);
+      if (Number.isFinite(p.x + p.y)) texture.offset.set((1 - p.x) / 4, (1 - p.y) / 4);
+    };
+    scene.onBeforeRender = place;
+    this.environmentSlot.registry.track(() => {
+      if (scene.onBeforeRender === place) scene.onBeforeRender = before;
+    });
+  }
+
   private rebuildEnvironmentSlot(next: Composition): void {
     this.invalidateEnvironmentLoad();
     this.environmentSlot.registry.disposeAll();
@@ -498,6 +531,7 @@ export class FormaRuntime {
     const handle = def.create(params as any, { registry: this.environmentSlot.registry, scene: this.scene });
     this.environmentSlot.registry.track(() => handle.dispose());
     this.environmentSlot.handle = handle;
+    if (handle.floor) this.placeFloorLight(handle.floor.texture);
     // `create` builds the rig at its authored values; this applies the
     // composition's own lighting so a saved or imported one renders as saved.
     def.update?.(handle, params as any);
@@ -550,6 +584,7 @@ export class FormaRuntime {
       this.scene.environmentIntensity = Number(live.environmentStrength ?? 1);
       this.scene.environmentRotation.y = THREE.MathUtils.degToRad(Number(live.environmentRotation ?? 0));
       this.syncLiquidEnvironment();
+      this.onAssetReady?.();
     }, undefined, () => { /* existing lights remain the fallback */ });
   }
 
@@ -557,10 +592,10 @@ export class FormaRuntime {
    * its background and key light, and owns it in the environment slot. */
   private applyReflectionMap(params: Record<string, unknown>): void {
     const key = this.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight && o.visible);
-    const background = this.scene.background as THREE.Color | THREE.Texture | null;
+    const background = this.environmentSlot.handle?.floor?.room ?? this.scene.background;
     const tint = environmentTint(background, key ? key.color : new THREE.Color(1, 1, 1));
     this.atmosphere.setTint(tint.color, tint.luminance);
-    this.shadow.setTint(tint.color);
+    this.shadow.setTint(tint.color, tint.luminance);
     const target = createReflectionMap(this.renderer, background, key ? key.color.clone() : new THREE.Color(1, 1, 1), tint.luminance);
     if (!target) return;
     this.scene.environment = target.texture;

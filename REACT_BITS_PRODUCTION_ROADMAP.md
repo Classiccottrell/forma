@@ -1,10 +1,94 @@
 # Forma production roadmap from a React Bits research sample
 
-Proposed 2026-11-26; reconciled 2026-12-05. This extends the V2 Matter plan in `BRIEF.md`; it does not
-replace the owner's visual acceptance gate or the decision to keep the shape
-catalog at 30. Each numbered item is a reviewable delivery, with its own
-before/after images and focused browser checks. Review the open implementation
-PRs against these items before starting overlapping work.
+Proposed 2026-11-26. Reviewed 2027-01-01. This extends the V2 Matter
+plan in `BRIEF.md`. The current catalog includes the 30 original
+shapes and four Optics sculptures. Each delivery includes visual
+evidence and focused browser checks for the owner’s review.
+Earlier milestones describe the catalog and renderer at that time.
+
+## Studio review · 2026-12-31
+
+[Compare the same camera under both sets of lights](app/reviews/2026-12-31-studio/README.md) ·
+[Watch the full melt](app/reviews/2026-12-31-studio/water-study.webp) ·
+[See the transparent edges over two backgrounds](app/reviews/2026-12-31-studio/lineage-0.webp)
+
+On a phone, [turn the object and open the controls](app/reviews/2026-12-31-studio/README.md#after-an-orbit-on-a-phone)
+as soon as you lift your finger. One tap should open the panel.
+
+This pass covers the Studio lighting, glass and water, liquid contact,
+and camera choices in items 1–4 below. The [renderer change](https://github.com/Classiccottrell/cc-webgl/pull/9)
+keeps ripples on the surface during an orbit. The editor and paused
+embeds repaint when the active lighting or texture arrives. Switching
+back to Studio while Softbox is loading discards the late result.
+[Pause](app/reviews/2026-12-31-studio/README.md#hold-the-water-while-editing) now holds through
+edits to Melt, Form, Scroll preview and the layout as well as changes to
+the system motion preference. The editor uses the scheduler's manual mode
+to draw an edit at the held time. [The browser test](app/e2e/verify-material-studies.mjs)
+checks that the water changes on edit, stays still between edits and
+shows the arriving light before a resize.
+
+[Floor shadow checks](app/reviews/2026-12-31-studio/README.md#contact-on-dark-floors)
+cover glass, chrome and water in dark environments. Midnight and Courtyard
+keep a little light under the subject, even as the camera moves.
+All 14 environments remove their lights on exit. A directional lamp
+in Gradient Sky used to change the highlights in the next room.
+[Switching back](app/reviews/2026-12-31-studio/README.md#compare-finishes-without-losing-edits)
+now recalls the settings for each room and material during a comparison.
+For reduced motion the first Water Study still matches the Melt slider.
+[The room check](app/e2e/verify-rooms.mjs) switches Glass → Chrome → Glass
+in all 14 rooms. It compares both materials to a capture of the empty room
+and restores the shadow on all 42 views. [Thick glass](app/reviews/2026-12-31-studio/README.md#a-room-a-finish-and-a-return-visit)
+also picks up light passing through the far side of the object.
+[Thirteen original PNGs](app/reviews/2026-12-31-studio/frames/README.md)
+let a reviewer measure the lighting, glass and coils without running WebGL.
+
+For the library check, all 34 shapes have transparent liquid captures at
+16%, 52% and 93% melt. See [the first 18](app/reviews/2026-12-31-studio/liquid-shapes-1.webp)
+and [the other 16](app/reviews/2026-12-31-studio/liquid-shapes-2.webp).
+This measures how the silhouettes survive at low density. The art review,
+device playback and post-deployment checks follow owner approval.
+
+## Library and delivery review · 2027-01-01
+
+Items 5 and 6 now have [twenty views at the same camera](app/reviews/2026-12-31-studio/surfaces.webp),
+[the complete shape sheet](app/reviews/2026-12-31-studio/shapes.webp)
+and [the 42 material and matter views](app/reviews/2026-12-31-studio/matrix.webp).
+Glass and frosted glass use a visible window in Softbox. Dark metal
+picks up three panels in Midnight. A solid at rest no longer carries
+a layer of stray particles. [Five revised presets](app/reviews/2026-12-31-studio/presets.webp)
+show the new framing. All 18 previews were captured again.
+
+[Transparent glass](app/reviews/2026-12-31-studio/clear-glass.webp) now
+carries the room into the exported image. The centre stays translucent
+on dark and light pages. [Spring, Spiral and Knot](app/reviews/2026-12-31-studio/coils.webp)
+melt from the bottom and retain their gaps longer in Gas. Both checks
+use the original scene settings. [Eight saved scenes](app/reviews/2026-12-31-studio/saved-scenes.webp)
+reopen from their original links. The editor carries signed spin through
+sharing, reload and history. The [download checks](app/reviews/2026-12-31-wake/README.md#check-the-finish-offline)
+compare lighting and texture files on the original site, on another local
+site and with the network disabled. The [release checks](app/README.md#release-checks)
+include a touch drag with a screen-sized panel and a repeatable capture
+for each material sheet.
+
+Review the shapes at full size, try the three starters on a phone and
+desktop GPU, then repeat the switching and download checks after the
+Pages release. Touch emulation and software rendering cover input and
+appearance here. Sustained playback on hardware remains open.
+
+## Shared scene review · 2026-12-31
+
+[Watch Into the Well and inspect its export](app/reviews/2026-12-31-wake/README.md).
+The scene pairs a diamond with Linefield's published Funnel drawing.
+Move across the rings to draw a trail. Pause with Space, resize the page
+and resume. A host can pause, resume or dispose of the player through
+the composed element. The other two scenes keep their own cursor modes.
+
+[Preview and Download HTML](app/reviews/2026-12-31-wake/README.md#check-the-finish-offline)
+now include the scene's lighting and texture files. Copy code still uses
+hosted assets. Run the [joint browser checks](app/e2e/verify-composed.mjs)
+with the [new Linefield files](https://github.com/Classiccottrell/linefield/pull/47)
+and again with the published files. Verify the live downloads before the
+Forma release. The portfolio follows both.
 
 ## Material release plan · 2026-12-09
 

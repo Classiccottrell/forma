@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { TexturePackLoader } from '../texture/loader.js';
 import type { Composition } from '../types.js';
 import { FormaRuntime, hasOpticsMotion } from './FormaRuntime.js';
 import { replaceRetiredShape } from './retiredShapes.js';
@@ -37,9 +39,10 @@ export interface EmbedView {
 
 export interface EmbedPlayerOptions {
   view?: EmbedView;
-  /** Base URL holding `textures/` and `environments/` (texture packs and the HDRs two
-   * environments use). Without it those fall back to their built-in look. */
+  /** Base URL holding `textures/` and `environments/`. */
   assetBase?: string;
+  /** A standalone scene resolves its own files locally, even on a page with other embeds. */
+  inlineAssets?: Readonly<Record<string, string>>;
   /** Render resolution cap. Default min(devicePixelRatio, 2). */
   maxPixelRatio?: number;
   /** Build only once the element nears the viewport. Default true. */
@@ -58,7 +61,8 @@ export interface FormaEmbed {
   readonly ready: Promise<void>;
   /** Stops and restarts the frame loop (on top of the automatic off-screen pause). */
   pause(): void;
-  resume(): void;
+  /** Only pass userInitiated after an explicit request to play a composed scene. */
+  resume(options?: { userInitiated?: boolean }): void;
   dispose(): void;
 }
 
@@ -67,13 +71,16 @@ export interface FormaEmbed {
  * settings. The element sets the size; give it a height. Content must be registered. */
 export function embedForma(el: HTMLElement, composition: Composition, options: EmbedPlayerOptions = {}): FormaEmbed {
   const view = options.view ?? {};
-  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const turnable = composition.materialId === 'optics' && !composition.matter && !el.hasAttribute('data-forma-composed');
+  const composed = el.hasAttribute('data-forma-composed');
+  const preference = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const turnable = composition.materialId === 'optics' && !composition.matter && !composed;
   let formaScene: FormaScene | null = null;
   let runtime: FormaRuntime | null = null;
   let bridge: PageBridge | null = null;
   let disposed = false;
   let paused = false;
+  let requestedMotion = false;
+  const reduceMotion = () => preference?.matches && !requestedMotion;
   let onScreen = typeof IntersectionObserver === 'undefined';
   let raf = 0;
   let last = 0;
@@ -118,21 +125,24 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     last = now;
     elapsed += dt;
     if (composition.matter?.motion === 'scroll') runtime.setMatterScroll(scrollProgress());
+    const reducedMotion = reduceMotion();
     const moving = !!view.move && view.move !== 'none' && !reducedMotion;
     if (view.spin && !reducedMotion && !drag) spinAngle += THREE.MathUtils.degToRad(view.spin) * dt;
     if (moving || (view.spin && !reducedMotion)) placeCamera(formaScene, moving ? moveOffset(view.move!, elapsed) : AT_REST);
-    bridge?.step();
-    runtime.update(dt, elapsed);
+    bridge?.step(dt);
+    runtime.update(dt, elapsed, requestedMotion);
     formaScene.render();
     schedule();
   };
 
-  const running = () => !!runtime && !paused && onScreen && !disposed && !(typeof document !== 'undefined' && document.hidden) && !formaScene?.contextLost;
+  const frozen = () => paused || (composed && reduceMotion());
+  const running = () => !!runtime && !frozen() && onScreen && !disposed && !(typeof document !== 'undefined' && document.hidden) && !formaScene?.contextLost;
   const schedule = () => {
     if (raf || !running()) return;
     raf = requestAnimationFrame(frame);
   };
   const halt = () => {
+    bridge?.resetWake();
     if (drag) {
       const canvas = formaScene?.renderer.domElement;
       if (canvas?.hasPointerCapture(drag.pointerId)) canvas.releasePointerCapture(drag.pointerId);
@@ -147,6 +157,48 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     schedule();
   };
 
+  // One pause action for both layers. The background already listens for
+  // these events. Ignore our own dispatch so a motion preference never
+  // overwrites an explicit pause.
+  let sent: Event | null = null;
+  const setPaused = (hold: boolean, broadcast = composed) => {
+    if (disposed) return;
+    paused = hold;
+    if (frozen()) halt();
+    else wake();
+    if (broadcast) {
+      sent = new Event(frozen() ? 'linefield:pause' : 'linefield:play');
+      window.dispatchEvent(sent);
+      sent = null;
+    }
+  };
+  if (composed) {
+    const playback = (event: Event) => {
+      if (event !== sent) setPaused(event.type === 'linefield:pause', event.type === 'linefield:play' && !!reduceMotion());
+    };
+    const motion = () => {
+      requestedMotion = false;
+      setPaused(paused);
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || reduceMotion()) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('button, input, select, textarea, a[href], [role="button"]'))) return;
+      event.preventDefault();
+      setPaused(!paused);
+    };
+    window.addEventListener('linefield:pause', playback);
+    window.addEventListener('linefield:play', playback);
+    window.addEventListener('keydown', keyboard);
+    preference?.addEventListener('change', motion);
+    cleanups.push(() => {
+      window.removeEventListener('linefield:pause', playback);
+      window.removeEventListener('linefield:play', playback);
+      window.removeEventListener('keydown', keyboard);
+      preference?.removeEventListener('change', motion);
+    });
+  }
+
   const mount = () => {
     if (formaScene || disposed) return;
     try {
@@ -155,6 +207,13 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
         framing: { fill: view.fill ?? DEFAULT_FRAMING_FILL, anchor: view.anchor },
         pixelRatio: Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, options.maxPixelRatio ?? 2),
         onContextLost: halt,
+        onResize: () => {
+          if (!runtime || !formaScene || formaScene.contextLost || !frozen()) return;
+          placeCamera(formaScene, view.move && !reduceMotion() ? moveOffset(view.move, elapsed) : AT_REST);
+          bridge?.step();
+          formaScene.render();
+          if (composed) window.dispatchEvent(new Event('linefield:change'));
+        },
         onContextRestored: () => { remount(); },
       });
     } catch (error) {
@@ -162,14 +221,26 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
       rejectReady(error);
       return;
     }
-    // A relative base ("../") is relative to the page, as a relative script src would be.
-    const base = options.assetBase && typeof document !== 'undefined' ? new URL(options.assetBase, document.baseURI).href : options.assetBase;
+    // Keep the normal loader paths, but give a portable page its own resolver.
+    // Never redirect another Three scene on the same page, or fetch missing files.
+    const files = options.inlineAssets;
+    const root = 'forma:/';
+    const manager = files && new THREE.LoadingManager().setURLModifier((url) => {
+      const data = files[url.slice(root.length)];
+      return data?.startsWith('data:') ? data : 'data:,';
+    });
+    const base = files ? root : options.assetBase && new URL(options.assetBase, document.baseURI).href;
     runtime = new FormaRuntime({
       scene: formaScene.scene, camera: formaScene.camera, renderer: formaScene.renderer, composer: formaScene.composer,
       ensureOutputPassLast: formaScene.ensureOutputPassLast, disposeExternal: formaScene.dispose,
       presence: hasOpticsMotion(composition),
+      textureLoader: manager && new TexturePackLoader(manager),
+      environmentLoader: manager && new HDRLoader(manager),
       textureBaseUrl: base ? new URL('textures/', base).href : undefined,
       environmentBaseUrl: base ? new URL('environments/', base).href : undefined,
+      onAssetReady() {
+        if (frozen() && formaScene && !formaScene.contextLost) formaScene.render();
+      },
     });
     runtime.applyComposition(replaceRetiredShape(composition));
     if (turnable) {
@@ -187,12 +258,13 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
     formaScene.reframe();
     placeCamera(formaScene);
     if (options.current !== false) {
-      bridge = joinPageCurrent({ el, camera, runtime, matter: () => composition.matter, flowGain: options.flowGain });
+      bridge = joinPageCurrent({ el, camera, runtime, matter: () => composition.matter, flowGain: options.flowGain, wake: composed });
       bridge.step();
     }
     el.dataset.formaReady = '';
-    runtime.update(0, elapsed);
+    runtime.update(0, elapsed, requestedMotion);
     formaScene.render();
+    if (composed && frozen()) window.dispatchEvent(new Event('linefield:change'));
     resolveReady();
     wake();
   };
@@ -228,7 +300,7 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
       spinAngle -= (event.clientX - drag.clientX) * 5 / Math.max(rect.width, 1);
       tilt = THREE.MathUtils.clamp(tilt + THREE.MathUtils.radToDeg((event.clientY - drag.clientY) * 5 / Math.max(rect.height, 1)), -80, 80);
       drag = event;
-      placeCamera(formaScene, view.move && !reducedMotion ? moveOffset(view.move, elapsed) : AT_REST);
+      placeCamera(formaScene, view.move && !reduceMotion() ? moveOffset(view.move, elapsed) : AT_REST);
       if (paused) formaScene.render();
     }
     runtime?.setMatterPointer({ x: ((event.clientX - rect.left) / rect.width) * 2 - 1, y: -((event.clientY - rect.top) / rect.height) * 2 + 1 });
@@ -261,8 +333,11 @@ export function embedForma(el: HTMLElement, composition: Composition, options: E
   return {
     get runtime() { return runtime; },
     ready,
-    pause() { paused = true; halt(); },
-    resume() { paused = false; wake(); },
+    pause() { setPaused(true); },
+    resume(opts) {
+      requestedMotion = !!(composed && opts?.userInitiated && preference?.matches);
+      setPaused(false);
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

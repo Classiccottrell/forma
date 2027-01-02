@@ -20,6 +20,11 @@ const defaultTestComposition = (): Composition => ({ shapeId: 'sphere', shapePar
 const PINNED = '3832ff3993e64f75153bfc347bc601b27a7e18ccf76a13756ab6556b1dc9e84c';
 
 describe('the page current', () => {
+  it('uses the same passive Wake renderer as linefield/interactions/current-wake.js', () => {
+    const sha = createHash('sha256').update(readFileSync(resolve(__dirname, '../src/bridge/current-wake.js'))).digest('hex');
+    expect(sha).toBe('6f33b8b841e9e01a5b3ba2c9fd87103dbf8d4286d42d16bb7c266f4983ca5a84');
+  });
+
   it('is the file linefield ships, byte for byte', () => {
     const sha = createHash('sha256').update(readFileSync(resolve(__dirname, '../src/bridge/current.js'))).digest('hex');
     expect(sha).toBe(PINNED);
@@ -156,6 +161,7 @@ describe('composeScene', () => {
     expect(html.startsWith('<!doctype html>')).toBe(true);
     expect(html).toContain('position:fixed;inset:0;pointer-events:none;z-index:1');
     expect(html).toContain('<script src="https://example.test/forma.js"></script>');
+    expect(html).toContain('document.querySelector("[data-forma-composed]").formaPlayer = Forma.embed(');
     expect(html).toContain('"backdrop":"transparent"');
     expect(html).toContain('"anchor":{"x":0.6,"y":0.4}');
     expect(html).toContain('"shadow":{"enabled":false');
